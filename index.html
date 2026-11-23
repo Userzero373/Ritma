@@ -1,0 +1,3033 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Ritma — pelatih kebiasaan dan pelacak jadwal harian dengan pengingat cerdas. Berjalan sepenuhnya offline di browser.">
+<title>Ritma — Habit Coach &amp; Schedule Tracker</title>
+<style>
+/* ---------- tokens ---------- */
+:root{
+  --bg:#f5f5f3; --surface:#ffffff; --surface-2:#f0f0ec; --surface-3:#e7e7e1;
+  --border:#dedcd4; --border-strong:#c8c5ba;
+  --text:#1e1f1c; --muted:#6b6d64; --faint:#95978c;
+  --accent:#12805c; --accent-ink:#0c5f45; --accent-soft:#e3f1eb;
+  --done:#12805c; --miss:#b8452f; --miss-soft:#f7e6e1;
+  --warn:#a5761c; --warn-soft:#f7eeda; --info:#3b6ea5; --info-soft:#e5eef7;
+  --shadow:0 1px 2px rgba(30,31,28,.06), 0 4px 12px rgba(30,31,28,.05);
+  --r:12px; --r-sm:8px; --r-lg:18px;
+  --fs:15px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+html[data-theme="dark"]{
+  --bg:#111310; --surface:#1a1d19; --surface-2:#22261f; --surface-3:#2b3028;
+  --border:#2e332b; --border-strong:#434a3f;
+  --text:#e8eae4; --muted:#9ea69a; --faint:#767f73;
+  --accent:#48b78a; --accent-ink:#7fd3ae; --accent-soft:#182f26;
+  --done:#48b78a; --miss:#e0806a; --miss-soft:#3a231d;
+  --warn:#d6a748; --warn-soft:#332a15; --info:#7fa9d8; --info-soft:#1a2633;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+}
+html[data-fs="s"]{--fs:14px} html[data-fs="l"]{--fs:17px} html[data-fs="xl"]{--fs:19px}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font:var(--fs)/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+h1,h2,h3,h4{margin:0;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+h1{font-size:1.35rem} h2{font-size:1.08rem} h3{font-size:.97rem}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0}
+a{color:var(--accent-ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- shell ---------- */
+#app{display:flex;min-height:100vh;min-height:100dvh}
+.rail{display:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding-bottom:calc(66px + var(--safe-b))}
+.topbar{
+  position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--border);
+  padding:10px 14px; display:flex;align-items:center;gap:10px;
+}
+.topbar .tt{flex:1;min-width:0}
+.topbar .tt b{display:block;font-size:1.05rem;font-weight:650;letter-spacing:-.015em}
+.topbar .tt span{display:block;font-size:.79rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  border:1px solid var(--border);background:var(--surface);font-size:1rem;position:relative;flex:none;
+}
+.iconbtn:hover{background:var(--surface-2)}
+.iconbtn .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--miss);border:2px solid var(--surface)}
+main{padding:14px 14px 28px;max-width:1180px;width:100%;margin:0 auto}
+
+.tabbar{
+  position:fixed;bottom:0;left:0;right:0;z-index:40;display:flex;
+  background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);
+  border-top:1px solid var(--border); padding-bottom:var(--safe-b);
+}
+.tabbar button{
+  flex:1;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:.66rem;color:var(--muted);min-height:56px;justify-content:center;font-weight:550;
+}
+.tabbar button i{font-style:normal;font-size:1.18rem;line-height:1}
+.tabbar button[aria-current="page"]{color:var(--accent-ink)}
+html[data-theme="dark"] .tabbar button[aria-current="page"]{color:var(--accent)}
+
+/* ---------- primitives ---------- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+.card+.card{margin-top:12px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:10px}
+.row.wrap{flex-wrap:wrap}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+.sm{font-size:.82rem} .xs{font-size:.74rem}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.sec-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:20px 2px 9px}
+.sec-title:first-child{margin-top:2px}
+.sec-title h2{font-size:.86rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:650}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:.92rem;
+  background:var(--accent);color:#fff;border:1px solid transparent;
+}
+html[data-theme="dark"] .btn{color:#08120e}
+html[data-theme="dark"] .btn.ghost{color:var(--text)}
+html[data-theme="dark"] .btn.danger{color:#fff}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--surface);color:var(--text);border-color:var(--border)}
+.btn.ghost:hover{background:var(--surface-2);filter:none}
+.btn.quiet{background:transparent;color:var(--accent-ink);border-color:transparent;padding:0 8px;min-height:36px}
+html[data-theme="dark"] .btn.quiet{color:var(--accent)}
+.btn.danger{background:var(--miss);color:#fff}
+.btn.sm{min-height:34px;padding:0 11px;font-size:.82rem;border-radius:8px}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:.72rem;font-weight:600;background:var(--surface-2);color:var(--muted);border:1px solid transparent;
+  white-space:nowrap;
+}
+.chip.ok{background:var(--accent-soft);color:var(--accent-ink)}
+html[data-theme="dark"] .chip.ok{color:var(--accent-ink)}
+.chip.bad{background:var(--miss-soft);color:var(--miss)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.info{background:var(--info-soft);color:var(--info)}
+.chip.line{background:transparent;border-color:var(--border-strong)}
+
+label.f{display:block;margin-bottom:12px}
+label.f>span{display:block;font-size:.79rem;font-weight:600;color:var(--muted);margin-bottom:5px}
+input[type=text],input[type=time],input[type=number],input[type=date],select,textarea{
+  width:100%;min-height:44px;padding:9px 11px;border-radius:10px;
+  border:1px solid var(--border-strong);background:var(--surface);
+}
+textarea{min-height:70px;resize:vertical;line-height:1.45}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.hint{font-size:.75rem;color:var(--faint);margin-top:4px}
+.err{font-size:.78rem;color:var(--miss);margin-top:5px;display:flex;gap:5px}
+
+.segs{display:flex;gap:6px;flex-wrap:wrap}
+.segs button{
+  min-height:38px;padding:0 12px;border-radius:9px;border:1px solid var(--border-strong);
+  background:var(--surface);font-size:.83rem;font-weight:550;color:var(--muted);
+}
+.segs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+html[data-theme="dark"] .segs button[aria-pressed="true"]{color:var(--accent-ink)}
+.segs.tight button{min-height:32px;padding:0 10px;font-size:.78rem}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;min-height:48px}
+.switch+.switch{border-top:1px solid var(--border)}
+.switch .lb{flex:1}
+.switch .lb b{display:block;font-weight:600;font-size:.92rem}
+.switch .lb span{display:block;font-size:.76rem;color:var(--muted);margin-top:1px}
+.tog{width:46px;height:27px;border-radius:999px;background:var(--surface-3);position:relative;flex:none;transition:background .16s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .16s}
+.tog[aria-checked="true"]{background:var(--accent)}
+.tog[aria-checked="true"]::after{transform:translateX(19px)}
+
+.bar{height:7px;border-radius:999px;background:var(--surface-3);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .35s cubic-bezier(.2,.8,.3,1)}
+.empty{text-align:center;padding:26px 16px;color:var(--muted)}
+.empty .ic{font-size:1.8rem;display:block;margin-bottom:8px;opacity:.65}
+
+/* ---------- lists ---------- */
+.item{display:flex;gap:11px;padding:11px 0;align-items:flex-start}
+.item+.item{border-top:1px solid var(--border)}
+.tick{
+  width:30px;height:30px;flex:none;border-radius:9px;border:2px solid var(--border-strong);
+  background:var(--surface);display:grid;place-items:center;color:transparent;font-size:.9rem;font-weight:800;
+  transition:transform .14s,background .14s,border-color .14s;margin-top:1px;
+}
+.tick:hover{border-color:var(--accent)}
+.tick[aria-checked="true"]{background:var(--done);border-color:var(--done);color:#fff}
+html[data-theme="dark"] .tick[aria-checked="true"]{color:#08120e}
+.tick.pop{animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+.done-txt{text-decoration:line-through;text-decoration-color:var(--faint);color:var(--muted)}
+
+.tl{position:relative}
+.tl-row{display:grid;grid-template-columns:58px 1fr;gap:10px;padding:0}
+.tl-time{font-size:.78rem;color:var(--muted);padding-top:13px;text-align:right;font-variant-numeric:tabular-nums}
+.tl-body{border-left:2px solid var(--border);padding:5px 0 5px 12px;position:relative}
+.tl-row:last-child .tl-body{border-left-color:transparent}
+.tl-card{
+  background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--cc,var(--border-strong));
+  border-radius:var(--r-sm);padding:9px 10px;display:flex;gap:9px;align-items:flex-start;position:relative;
+}
+.tl-card.now{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.tl-card.past{opacity:.62}
+.tl-card .ic{font-size:1rem;line-height:1.3;flex:none}
+.tl-dot{position:absolute;left:-7px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--cc,var(--border-strong));border:2px solid var(--bg)}
+.gap{margin:4px 0 4px 12px;padding:7px 10px;border:1px dashed var(--border-strong);border-radius:var(--r-sm);font-size:.76rem;color:var(--muted);display:flex;gap:8px;align-items:center;justify-content:space-between}
+.nowline{display:grid;grid-template-columns:58px 1fr;gap:10px;align-items:center;margin:2px 0}
+.nowline b{font-size:.7rem;color:var(--miss);text-align:right;font-weight:700;letter-spacing:.03em}
+.nowline i{display:block;height:2px;background:var(--miss);border-radius:2px;position:relative}
+.nowline i::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--miss)}
+
+/* ---------- heatmap ---------- */
+.hm{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}
+.hm-col{display:flex;flex-direction:column;gap:3px}
+.hm-cell{width:14px;height:14px;border-radius:3px;background:var(--surface-3);flex:none}
+.hm-cell[data-l="0"]{background:var(--surface-3)}
+.hm-cell[data-l="1"]{background:color-mix(in srgb,var(--done) 30%,var(--surface-3))}
+.hm-cell[data-l="2"]{background:color-mix(in srgb,var(--done) 58%,var(--surface-3))}
+.hm-cell[data-l="3"]{background:color-mix(in srgb,var(--done) 80%,var(--surface-3))}
+.hm-cell[data-l="4"]{background:var(--done)}
+.hm-cell[data-l="miss"]{background:var(--miss-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--miss) 35%,transparent)}
+.hm-cell[data-l="none"]{background:transparent;box-shadow:inset 0 0 0 1px var(--border)}
+.hm-cell[data-today="1"]{outline:2px solid var(--text);outline-offset:1px}
+.strip{display:flex;gap:2px;flex-wrap:nowrap}
+.strip i{width:9px;height:9px;border-radius:2px;background:var(--surface-3);flex:none}
+.strip i[data-s="1"]{background:var(--done)}
+.strip i[data-s="0"]{background:var(--miss-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--miss) 30%,transparent)}
+.legend{display:flex;gap:6px;align-items:center;font-size:.71rem;color:var(--faint)}
+
+.wbars{display:flex;gap:8px;align-items:flex-end;height:96px;padding-top:6px}
+.wbars .wb{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.wbars .wb .col{width:100%;max-width:34px;background:var(--surface-3);border-radius:5px;display:flex;align-items:flex-end;height:70px;overflow:hidden}
+.wbars .wb .col i{display:block;width:100%;background:var(--accent);border-radius:5px;transition:height .4s}
+.wbars .wb small{font-size:.66rem;color:var(--faint);white-space:nowrap}
+
+.alloc{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--surface-3)}
+.alloc i{display:block;height:100%}
+.dotleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:9px}
+.dotleg span{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--muted)}
+.dotleg em{width:8px;height:8px;border-radius:2px;display:block}
+
+.coach{border-left:3px solid var(--info);background:var(--info-soft);border-radius:var(--r-sm);padding:11px 12px}
+.coach.good{border-left-color:var(--done);background:var(--accent-soft)}
+.coach.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.coach b{display:block;font-size:.86rem;margin-bottom:2px}
+.coach p{font-size:.82rem;color:var(--muted);line-height:1.45}
+html[data-theme="dark"] .coach p{color:var(--text);opacity:.82}
+.coach .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+.streak-big{display:flex;align-items:baseline;gap:6px}
+.streak-big b{font-size:2.1rem;font-weight:700;letter-spacing:-.03em;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:11px 12px}
+.stat b{display:block;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.stat span{display:block;font-size:.74rem;color:var(--muted);margin-top:3px}
+
+/* ---------- modal ---------- */
+.scrim{position:fixed;inset:0;z-index:100;background:rgba(20,22,19,.42);display:flex;align-items:flex-end;justify-content:center;animation:fade .16s}
+@keyframes fade{from{opacity:0}}
+.sheet{
+  background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow:auto;
+  border-radius:var(--r-lg) var(--r-lg) 0 0;padding:16px 16px calc(20px + var(--safe-b));
+  animation:up .22s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes up{from{transform:translateY(24px);opacity:.4}}
+.sheet header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.sheet header h2{font-size:1.1rem}
+.sheet header p{font-size:.79rem;color:var(--muted);margin-top:2px}
+.sheet .foot{display:flex;gap:9px;margin-top:16px;position:sticky;bottom:0;background:var(--surface);padding-top:10px}
+.sheet .foot .btn{flex:1}
+
+#toasts{position:fixed;left:0;right:0;bottom:calc(72px + var(--safe-b));z-index:90;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 12px}
+.toast{
+  pointer-events:auto;background:var(--surface);border:1px solid var(--border-strong);border-left:3px solid var(--accent);
+  border-radius:var(--r);padding:10px 12px;box-shadow:var(--shadow);max-width:420px;width:100%;
+  display:flex;gap:10px;align-items:flex-start;animation:up .2s;
+}
+.toast b{display:block;font-size:.88rem}
+.toast p{font-size:.79rem;color:var(--muted);margin-top:1px}
+.toast .x{color:var(--faint);font-size:1.1rem;padding:0 4px;align-self:center}
+
+/* ---------- onboarding ---------- */
+#onboard{position:fixed;inset:0;z-index:200;background:var(--bg);overflow:auto;display:none}
+#onboard.on{display:block}
+.ob{max-width:520px;margin:0 auto;padding:26px 18px calc(30px + var(--safe-b));min-height:100dvh;display:flex;flex-direction:column}
+.ob .steps{display:flex;gap:5px;margin-bottom:22px}
+.ob .steps i{height:3px;flex:1;border-radius:2px;background:var(--surface-3)}
+.ob .steps i.on{background:var(--accent)}
+.ob .body{flex:1}
+.ob h1{margin-bottom:7px}
+.ob .lead{color:var(--muted);font-size:.9rem;margin-bottom:20px;line-height:1.5}
+.pick{display:grid;gap:9px}
+.pick button{
+  text-align:left;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--r);
+  padding:12px 13px;display:flex;gap:11px;align-items:flex-start;min-height:56px;
+}
+.pick button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.pick button .ic{font-size:1.2rem;line-height:1.2}
+.pick button b{display:block;font-size:.92rem;font-weight:620}
+.pick button span{display:block;font-size:.78rem;color:var(--muted);margin-top:2px;line-height:1.4}
+.pick.two{grid-template-columns:1fr 1fr}
+.pick.two button{flex-direction:column;gap:4px;min-height:0}
+
+/* ---------- very narrow phones (320–380px) ---------- */
+@media (max-width:380px){
+  main{padding:12px 10px 24px}
+  .tl-row,.nowline{grid-template-columns:44px 1fr;gap:7px}
+  .tl-body{padding-left:9px}
+  .tl-time{font-size:.72rem}
+  .tl-card{padding:8px;gap:7px}
+  .tl-card .ic{font-size:.92rem}
+  .tick{width:28px;height:28px}
+  .btn.quiet.sm{min-height:28px;padding:0 4px}
+  .stat b{font-size:1.3rem}
+  .card{padding:12px}
+}
+/* ---------- tablet / desktop ---------- */
+@media (min-width:760px){
+  main{padding:20px}
+  .stats{grid-template-columns:repeat(4,1fr)}
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+}
+@media (min-width:1000px){
+  .tabbar{display:none}
+  .main{padding-bottom:0}
+  .rail{
+    display:flex;flex-direction:column;gap:3px;width:214px;flex:none;
+    border-right:1px solid var(--border);padding:16px 10px;position:sticky;top:0;height:100dvh;background:var(--surface);
+  }
+  .rail .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 16px}
+  .rail .brand b{font-size:1.05rem;letter-spacing:-.02em}
+  .rail .brand span{font-size:.68rem;color:var(--faint);display:block;font-weight:500}
+  .rail button.nv{
+    display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;
+    font-size:.9rem;font-weight:550;color:var(--muted);min-height:42px;text-align:left;
+  }
+  .rail button.nv i{font-style:normal;font-size:1.05rem;width:20px;text-align:center}
+  .rail button.nv:hover{background:var(--surface-2)}
+  .rail button.nv[aria-current="page"]{background:var(--accent-soft);color:var(--accent-ink);font-weight:650}
+  .rail .sp{flex:1}
+  .cols3{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+  .scrim{align-items:center}
+  .sheet{border-radius:var(--r-lg);max-height:86dvh;padding-bottom:20px}
+  #toasts{bottom:20px;right:20px;left:auto;align-items:flex-end}
+}
+@media (prefers-reduced-motion:reduce){
+  .tick.pop,.scrim,.sheet,.toast{animation:none}
+  .tog::after,.bar>i,.wbars .wb .col i{transition:none}
+}
+@media print{.tabbar,.rail,.topbar{display:none}}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside class="rail" aria-label="Navigasi">
+    <div class="brand"><span style="font-size:1.3rem">◑</span><span><b>Ritma</b><span id="railSub">Habit &amp; Schedule</span></span></div>
+    <button class="nv" data-act="nav" data-v="today"><i>◑</i><span data-nav="today">Hari Ini</span></button>
+    <button class="nv" data-act="nav" data-v="schedule"><i>🕘</i><span data-nav="schedule">Jadwal</span></button>
+    <button class="nv" data-act="nav" data-v="habits"><i>🔁</i><span data-nav="habits">Kebiasaan</span></button>
+    <button class="nv" data-act="nav" data-v="stats"><i>📈</i><span data-nav="stats">Analitik</span></button>
+    <button class="nv" data-act="nav" data-v="settings"><i>⚙︎</i><span data-nav="settings">Pengaturan</span></button>
+    <div class="sp"></div>
+    <button class="nv" data-act="bell"><i>🔔</i><span data-nav="bell">Pengingat</span></button>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="tt"><b id="tbTitle">Hari Ini</b><span id="tbSub"></span></div>
+      <button class="iconbtn" data-act="bell" aria-label="Pengingat" id="bellBtn">🔔</button>
+      <button class="iconbtn" data-act="theme" aria-label="Ganti tema" id="themeBtn">☾</button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+
+  <nav class="tabbar" aria-label="Navigasi utama">
+    <button data-act="nav" data-v="today"><i>◑</i><span data-nav="today">Hari Ini</span></button>
+    <button data-act="nav" data-v="schedule"><i>🕘</i><span data-nav="schedule">Jadwal</span></button>
+    <button data-act="nav" data-v="habits"><i>🔁</i><span data-nav="habits">Kebiasaan</span></button>
+    <button data-act="nav" data-v="stats"><i>📈</i><span data-nav="stats">Analitik</span></button>
+    <button data-act="nav" data-v="settings"><i>⚙︎</i><span data-nav="settings">Atur</span></button>
+  </nav>
+</div>
+
+<div id="onboard" aria-hidden="true"></div>
+<div id="modal"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+/* adhan 4.4.6 (MIT), parameter Kemenag RI: lihat RitmaPrayer.times */
+(()=>{var R={Shafi:"shafi",Hanafi:"hanafi"};function rt(t){switch(t){case R.Shafi:return 1;case R.Hanafi:return 2;default:throw"Invalid Madhab"}}var X={MiddleOfTheNight:"middleofthenight",SeventhOfTheNight:"seventhofthenight",TwilightAngle:"twilightangle",recommended(t){return t.latitude>48?X.SeventhOfTheNight:X.MiddleOfTheNight}},H=X;var S=class{constructor(e,n){this.latitude=e,this.longitude=n}};var j={Nearest:"nearest",Up:"up",None:"none"};function N(t,e){let n=t.getFullYear(),r=t.getMonth(),s=t.getDate()+e,o=t.getHours(),i=t.getMinutes(),a=t.getSeconds();return new Date(n,r,s,o,i,a)}function v(t,e){return b(t,e*60)}function b(t,e){return new Date(t.getTime()+e*1e3)}function D(t,e=j.Nearest){let n=t.getUTCSeconds(),r=n>=30?60-n:-1*n;return e===j.Up?r=60-n:e===j.None&&(r=0),b(t,r)}function k(t){return!(t%4!==0||t%100===0&&t%400!==0)}function Z(t){let e=0,r=[31,k(t.getFullYear())?29:28,31,30,31,30,31,31,30,31,30,31];for(let s=0;s<t.getMonth();s++)e+=r[s];return e+=t.getDate(),e}function P(t){return t instanceof Date&&!isNaN(t.valueOf())}function u(t){return t*Math.PI/180}function x(t){return t*180/Math.PI}function K(t,e){return t-e*Math.floor(t/e)}function p(t){return K(t,360)}function st(t){return t>=-180&&t<=180?t:t-360*Math.round(t/360)}var B={General:"general",Ahmer:"ahmer",Abyad:"abyad"};var L={meanSolarLongitude(t){let e=t,n=280.4664567,r=36000.76983*e,s=3032e-7*Math.pow(e,2),o=n+r+s;return p(o)},meanLunarLongitude(t){let e=t,n=218.3165,r=481267.8813*e,s=n+r;return p(s)},ascendingLunarNodeLongitude(t){let e=t,n=125.04452,r=1934.136261*e,s=.0020708*Math.pow(e,2),o=Math.pow(e,3)/45e4,i=n-r+s+o;return p(i)},meanSolarAnomaly(t){let e=t,n=357.52911,r=35999.05029*e,s=1537e-7*Math.pow(e,2),o=n+r-s;return p(o)},solarEquationOfTheCenter(t,e){let n=t,r=u(e),s=(1.914602-.004817*n-14e-6*Math.pow(n,2))*Math.sin(r),o=(.019993-101e-6*n)*Math.sin(2*r),i=289e-6*Math.sin(3*r);return s+o+i},apparentSolarLongitude(t,e){let n=t,s=e+L.solarEquationOfTheCenter(n,L.meanSolarAnomaly(n)),o=125.04-1934.136*n,i=s-.00569-.00478*Math.sin(u(o));return p(i)},meanObliquityOfTheEcliptic(t){let e=t,n=23.439291,r=.013004167*e,s=1639e-10*Math.pow(e,2),o=5036e-10*Math.pow(e,3);return n-r-s+o},apparentObliquityOfTheEcliptic(t,e){let n=t,r=e,s=125.04-1934.136*n;return r+.00256*Math.cos(u(s))},meanSiderealTime(t){let e=t,n=e*36525+2451545,r=280.46061837,s=360.98564736629*(n-2451545),o=387933e-9*Math.pow(e,2),i=Math.pow(e,3)/3871e4,a=r+s+o-i;return p(a)},nutationInLongitude(t,e,n,r){let s=e,o=n,i=r,a=-17.2/3600*Math.sin(u(i)),c=1.32/3600*Math.sin(2*u(s)),h=.23/3600*Math.sin(2*u(o)),m=.21/3600*Math.sin(2*u(i));return a-c-h+m},nutationInObliquity(t,e,n,r){let s=e,o=n,i=r,a=9.2/3600*Math.cos(u(i)),c=.57/3600*Math.cos(2*u(s)),h=.1/3600*Math.cos(2*u(o)),m=.09/3600*Math.cos(2*u(i));return a+c+h-m},altitudeOfCelestialBody(t,e,n){let r=t,s=e,o=n,i=Math.sin(u(r))*Math.sin(u(s)),a=Math.cos(u(r))*Math.cos(u(s))*Math.cos(u(o));return x(Math.asin(i+a))},approximateTransit(t,e,n){let r=t,s=e,o=n,i=r*-1,a=K((o+i-s)/360,1),c=K((12-r/15)/24,1);return a-c>.5?a-1:c-a>.5?a+1:a},correctedTransit(t,e,n,r,s,o){let i=t,a=e,c=n,h=r,m=s,d=o,A=a*-1,y=p(c+360.985647*i),C=p(L.interpolateAngles(h,m,d,i)),V=st(y-A-C)/-360;return(i+V)*24},correctedHourAngle(t,e,n,r,s,o,i,a,c,h,m){let d=t,A=e,y=s,C=o,U=i,V=a,O=c,Q=h,z=m,W=n.longitude*-1,J=Math.sin(u(A))-Math.sin(u(n.latitude))*Math.sin(u(O)),$=Math.cos(u(n.latitude))*Math.cos(u(O)),_=x(Math.acos(J/$)),F=r?d+_/360:d-_/360,w=p(y+360.985647*F),E=p(L.interpolateAngles(C,U,V,F)),et=L.interpolate(O,Q,z,F),nt=w-W-E,mt=L.altitudeOfCelestialBody(n.latitude,et,nt)-A,ct=360*Math.cos(u(et))*Math.cos(u(n.latitude))*Math.sin(u(nt)),lt=mt/ct;return(F+lt)*24},interpolate(t,e,n,r){let s=t-e,o=n-t,i=o-s;return t+r/2*(s+o+r*i)},interpolateAngles(t,e,n,r){let s=p(t-e),o=p(n-t),i=o-s;return t+r/2*(s+o+r*i)},julianDay(t,e,n,r=0){let s=Math.trunc,o=s(e>2?t:t-1),i=s(e>2?e:e+12),a=n+r/24,c=s(o/100),h=s(2-c+s(c/4)),m=s(365.25*(o+4716)),d=s(30.6001*(i+1));return m+d+a+h-1524.5},julianCentury(t){return(t-2451545)/36525},seasonAdjustedMorningTwilight(t,e,n,r){let s=75+.5209090909090909*Math.abs(t),o=75+19.44/55*Math.abs(t),i=75+32.74/55*Math.abs(t),a=75+48.1/55*Math.abs(t),c=(function(){let h=L.daysSinceSolstice(e,n,t);return h<91?s+(o-s)/91*h:h<137?o+(i-o)/46*(h-91):h<183?i+(a-i)/46*(h-137):h<229?a+(i-a)/46*(h-183):h<275?i+(o-i)/46*(h-229):o+(s-o)/91*(h-275)})();return b(r,Math.round(c*-60))},seasonAdjustedEveningTwilight(t,e,n,r,s){let o,i,a,c;s===B.Ahmer?(o=62+17.4/55*Math.abs(t),i=62-7.16/55*Math.abs(t),a=62+5.12/55*Math.abs(t),c=62+19.44/55*Math.abs(t)):s===B.Abyad?(o=75+25.6/55*Math.abs(t),i=75+7.16/55*Math.abs(t),a=75+36.84/55*Math.abs(t),c=75+81.84/55*Math.abs(t)):(o=75+25.6/55*Math.abs(t),i=75+2.05/55*Math.abs(t),a=75-9.21/55*Math.abs(t),c=75+6.14/55*Math.abs(t));let h=(function(){let m=L.daysSinceSolstice(e,n,t);return m<91?o+(i-o)/91*m:m<137?i+(a-i)/46*(m-91):m<183?a+(c-a)/46*(m-137):m<229?c+(a-c)/46*(m-183):m<275?a+(i-a)/46*(m-229):i+(o-i)/91*(m-275)})();return b(r,Math.round(h*60))},daysSinceSolstice(t,e,n){let r,o=k(e)?173:172,i=k(e)?366:365;return n>=0?(r=t+10,r>=i&&(r=r-i)):(r=t-o,r<0&&(r=r+i)),r}},g=L;var q=class{constructor(e){let n=g.julianCentury(e),r=g.meanSolarLongitude(n),s=g.meanLunarLongitude(n),o=g.ascendingLunarNodeLongitude(n),i=u(g.apparentSolarLongitude(n,r)),a=g.meanSiderealTime(n),c=g.nutationInLongitude(n,r,s,o),h=g.nutationInObliquity(n,r,s,o),m=g.meanObliquityOfTheEcliptic(n),d=u(g.apparentObliquityOfTheEcliptic(n,m));this.declination=x(Math.asin(Math.sin(d)*Math.sin(i))),this.rightAscension=p(x(Math.atan2(Math.cos(d)*Math.sin(i),Math.cos(i)))),this.apparentSiderealTime=a+c*3600*Math.cos(u(m+h))/3600}};var T=class{constructor(e,n){let r=g.julianDay(e.getFullYear(),e.getMonth()+1,e.getDate(),0);this.observer=n,this.solar=new q(r),this.prevSolar=new q(r-1),this.nextSolar=new q(r+1);let s=g.approximateTransit(n.longitude,this.solar.apparentSiderealTime,this.solar.rightAscension),o=-50/60;this.approxTransit=s,this.transit=g.correctedTransit(s,n.longitude,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension),this.sunrise=g.correctedHourAngle(s,o,n,!1,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination),this.sunset=g.correctedHourAngle(s,o,n,!0,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination)}hourAngle(e,n){return g.correctedHourAngle(this.approxTransit,e,this.observer,n,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination)}afternoon(e){let n=Math.abs(this.observer.latitude-this.solar.declination),r=e+Math.tan(u(n)),s=x(Math.atan(1/r));return this.hourAngle(s,!0)}};var Y={AqrabBalad:"AqrabBalad",AqrabYaum:"AqrabYaum",Unresolved:"Unresolved"},ot=.5,gt=65,G=t=>!isNaN(t.sunrise)&&!isNaN(t.sunset),it=(t,e,n=1,r=1)=>{if(n>Math.ceil(365/2))return null;let s=new Date(e.getTime());s.setDate(s.getDate()+r*n);let o=N(s,1),i=new T(s,t),a=new T(o,t);return!G(i)||!G(a)?it(t,e,n+(r>0?0:1),-r):{date:e,tomorrow:o,coordinates:t,solarTime:i,tomorrowSolarTime:a}},at=(t,e,n)=>{let r=new T(e,{...t,latitude:n}),s=N(e,1),o=new T(s,{...t,latitude:n});return!G(r)||!G(o)?Math.abs(n)>=gt?at(t,e,n-Math.sign(n)*ot):null:{date:e,tomorrow:s,coordinates:new S(n,t.longitude),solarTime:r,tomorrowSolarTime:o}},ht=(t,e,n)=>{let r={date:e,tomorrow:N(e,1),coordinates:n,solarTime:new T(e,n),tomorrowSolarTime:new T(N(e,1),n)};switch(t){case Y.AqrabYaum:return it(n,e)||r;case Y.AqrabBalad:{let{latitude:s}=n;return at(n,e,s-Math.sign(s)*ot)||r}default:return r}};var f=class{madhab=R.Shafi;highLatitudeRule=H.MiddleOfTheNight;adjustments={fajr:0,sunrise:0,dhuhr:0,asr:0,maghrib:0,isha:0};methodAdjustments={fajr:0,sunrise:0,dhuhr:0,asr:0,maghrib:0,isha:0};polarCircleResolution=Y.Unresolved;rounding=j.Nearest;shafaq=B.General;constructor(e,n=0,r=0,s=0,o=0){this.method=e,this.fajrAngle=n,this.ishaAngle=r,this.ishaInterval=s,this.maghribAngle=o,this.method===null&&(this.method="Other")}nightPortions(){switch(this.highLatitudeRule){case H.MiddleOfTheNight:return{fajr:1/2,isha:1/2};case H.SeventhOfTheNight:return{fajr:1/7,isha:1/7};case H.TwilightAngle:return{fajr:this.fajrAngle/60,isha:this.ishaAngle/60};default:throw`Invalid high latitude rule found when attempting to compute night portions: ${this.highLatitudeRule}`}}};var dt={MuslimWorldLeague(){let t=new f("MuslimWorldLeague",18,17);return t.methodAdjustments.dhuhr=1,t},Egyptian(){let t=new f("Egyptian",19.5,17.5);return t.methodAdjustments.dhuhr=1,t},Karachi(){let t=new f("Karachi",18,18);return t.methodAdjustments.dhuhr=1,t},UmmAlQura(){return new f("UmmAlQura",18.5,0,90)},Dubai(){let t=new f("Dubai",18.2,18.2);return t.methodAdjustments={...t.methodAdjustments,sunrise:-3,dhuhr:3,asr:3,maghrib:3},t},MoonsightingCommittee(){let t=new f("MoonsightingCommittee",18,18);return t.methodAdjustments={...t.methodAdjustments,dhuhr:5,maghrib:3},t},NorthAmerica(){let t=new f("NorthAmerica",15,15);return t.methodAdjustments.dhuhr=1,t},Kuwait(){return new f("Kuwait",18,17.5)},Qatar(){return new f("Qatar",18,0,90)},Singapore(){let t=new f("Singapore",20,18);return t.methodAdjustments.dhuhr=1,t.rounding=j.Up,t},Tehran(){return new f("Tehran",17.7,14,0,4.5)},Turkey(){let t=new f("Turkey",18,17);return t.methodAdjustments={...t.methodAdjustments,sunrise:-7,dhuhr:5,asr:4,maghrib:7},t},Other(){return new f("Other",0,0)}},tt=dt;var ft={Fajr:"fajr",Sunrise:"sunrise",Dhuhr:"dhuhr",Asr:"asr",Maghrib:"maghrib",Isha:"isha",None:"none"},l=ft;var M=class{constructor(e){return this.hours=Math.floor(e),this.minutes=Math.floor((e-this.hours)*60),this.seconds=Math.floor((e-(this.hours+this.minutes/60))*60*60),this}utcDate(e,n,r){return new Date(Date.UTC(e,n,r,this.hours,this.minutes,this.seconds))}};var ut=55,I=class{constructor(e,n,r){this.coordinates=e,this.date=n,this.calculationParameters=r;let s=new T(n,e),o,i,a,c,h,m,d,A;a=new M(s.transit).utcDate(n.getFullYear(),n.getMonth(),n.getDate()),i=new M(s.sunrise).utcDate(n.getFullYear(),n.getMonth(),n.getDate()),h=new M(s.sunset).utcDate(n.getFullYear(),n.getMonth(),n.getDate());let y=N(n,1),C=new T(y,e),U=r.polarCircleResolution;if((!P(i)||!P(h)||isNaN(C.sunrise))&&U!==Y.Unresolved){let w=ht(U,n,e);s=w.solarTime,C=w.tomorrowSolarTime;let E=[n.getFullYear(),n.getMonth(),n.getDate()];a=new M(s.transit).utcDate(...E),i=new M(s.sunrise).utcDate(...E),h=new M(s.sunset).utcDate(...E)}c=new M(s.afternoon(rt(r.madhab))).utcDate(n.getFullYear(),n.getMonth(),n.getDate());let V=new M(C.sunrise).utcDate(y.getFullYear(),y.getMonth(),y.getDate()),O=(Number(V)-Number(h))/1e3;o=new M(s.hourAngle(-1*r.fajrAngle,!1)).utcDate(n.getFullYear(),n.getMonth(),n.getDate()),r.method==="MoonsightingCommittee"&&e.latitude>=ut&&(A=O/7,o=b(i,-A));let Q=(function(){return r.method==="MoonsightingCommittee"?g.seasonAdjustedMorningTwilight(e.latitude,Z(n),n.getFullYear(),i):(A=r.nightPortions().fajr*O,b(i,-A))})();if((isNaN(o.getTime())||Q>o)&&(o=Q),r.ishaInterval>0)d=v(h,r.ishaInterval);else{d=new M(s.hourAngle(-1*r.ishaAngle,!0)).utcDate(n.getFullYear(),n.getMonth(),n.getDate()),r.method==="MoonsightingCommittee"&&e.latitude>=ut&&(A=O/7,d=b(h,A));let w=(function(){return r.method==="MoonsightingCommittee"?g.seasonAdjustedEveningTwilight(e.latitude,Z(n),n.getFullYear(),h,r.shafaq):(A=r.nightPortions().isha*O,b(h,A))})();(isNaN(d.getTime())||w<d)&&(d=w)}if(m=h,r.maghribAngle){let w=new M(s.hourAngle(-1*r.maghribAngle,!0)).utcDate(n.getFullYear(),n.getMonth(),n.getDate());h<w&&d>w&&(m=w)}let z=(r.adjustments.fajr||0)+(r.methodAdjustments.fajr||0),W=(r.adjustments.sunrise||0)+(r.methodAdjustments.sunrise||0),J=(r.adjustments.dhuhr||0)+(r.methodAdjustments.dhuhr||0),$=(r.adjustments.asr||0)+(r.methodAdjustments.asr||0),_=(r.adjustments.maghrib||0)+(r.methodAdjustments.maghrib||0),F=(r.adjustments.isha||0)+(r.methodAdjustments.isha||0);this.fajr=D(v(o,z),r.rounding),this.sunrise=D(v(i,W),r.rounding),this.dhuhr=D(v(a,J),r.rounding),this.asr=D(v(c,$),r.rounding),this.sunset=D(h,r.rounding),this.maghrib=D(v(m,_),r.rounding),this.isha=D(v(d,F),r.rounding)}timeForPrayer(e){return e===l.Fajr?this.fajr:e===l.Sunrise?this.sunrise:e===l.Dhuhr?this.dhuhr:e===l.Asr?this.asr:e===l.Maghrib?this.maghrib:e===l.Isha?this.isha:null}currentPrayer(e=new Date){return e>=this.isha?l.Isha:e>=this.maghrib?l.Maghrib:e>=this.asr?l.Asr:e>=this.dhuhr?l.Dhuhr:e>=this.sunrise?l.Sunrise:e>=this.fajr?l.Fajr:l.None}nextPrayer(e=new Date){return e>=this.isha?l.None:e>=this.maghrib?l.Isha:e>=this.asr?l.Maghrib:e>=this.dhuhr?l.Asr:e>=this.sunrise?l.Dhuhr:e>=this.fajr?l.Sunrise:l.Fajr}};window.RitmaPrayer={times(t,e,n){let r=tt.Other();r.fajrAngle=20,r.ishaAngle=18,r.madhab=R.Shafi,r.adjustments={fajr:2,sunrise:0,dhuhr:2,asr:2,maghrib:2,isha:2};let s=new I(new S(t,e),n,r);return{fajr:s.fajr,sunrise:s.sunrise,dhuhr:s.dhuhr,asr:s.asr,maghrib:s.maghrib,isha:s.isha}}};})();
+</script>
+<script>
+"use strict";
+/* =========================================================================
+   Ritma — single-file habit coach + daily schedule tracker
+   Data lives only in this browser (localStorage). No network calls.
+   ========================================================================= */
+
+/* ---------- i18n: L(indonesian, english) ---------- */
+let LANG = "id";
+const L = (id, en) => (LANG === "en" ? en : id);
+
+/* ---------- small utils ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const uid = (p) => p + "_" + Math.random().toString(36).slice(2, 9);
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const dkey = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const parseKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const today = () => dkey(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); x.setHours(0, 0, 0, 0); return x; };
+const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 86400000);
+const hm2min = (s) => { if (!s || !/^\d{1,2}:\d{2}$/.test(s)) return null; const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const min2hm = (m) => { m = ((m % 1440) + 1440) % 1440; return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60); };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+function fmtTime(hhmm) {
+  if (!hhmm) return "—";
+  if (S && S.prefs && S.prefs.timeFormat === "12") {
+    const m = hm2min(hhmm); const h = Math.floor(m / 60), mm = m % 60;
+    const ap = h < 12 ? "AM" : "PM"; const h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ":" + pad2(mm) + " " + ap;
+  }
+  return hhmm;
+}
+function fmtDur(min) {
+  if (min < 60) return min + L(" mnt", " min");
+  const h = Math.floor(min / 60), m = min % 60;
+  return h + L(" jam", "h") + (m ? " " + m + L(" mnt", "m") : "");
+}
+const DOW_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const DOW_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DOWL_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const DOWL_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dowShort = (i) => (LANG === "en" ? DOW_EN : DOW_ID)[i];
+const dowLong = (i) => (LANG === "en" ? DOWL_EN : DOWL_ID)[i];
+const MON_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monShort = (i) => (LANG === "en" ? MON_EN : MON_ID)[i];
+function fmtDateLong(d) { return dowLong(d.getDay()) + ", " + d.getDate() + " " + monShort(d.getMonth()) + " " + d.getFullYear(); }
+function fmtDateShort(k) { const d = parseKey(k); return d.getDate() + " " + monShort(d.getMonth()); }
+
+/* ---------- taxonomy ---------- */
+const CATS = {
+  routine:  { ic: "🌅", c: "#c9862e", id: "Rutinitas",   en: "Routine" },
+  meal:     { ic: "🍽️", c: "#dd7a45", id: "Makan",       en: "Meal" },
+  work:     { ic: "💼", c: "#3b6ea5", id: "Kerja/Studi", en: "Work/Study" },
+  exercise: { ic: "🏃", c: "#2f9e6f", id: "Olahraga",    en: "Exercise" },
+  learning: { ic: "📚", c: "#7a5cc4", id: "Belajar",     en: "Learning" },
+  prayer:   { ic: "🤲", c: "#2c8f7a", id: "Ibadah",      en: "Prayer" },
+  leisure:  { ic: "🎧", c: "#5b8fa8", id: "Santai",      en: "Leisure" },
+  sleep:    { ic: "😴", c: "#5a6a8a", id: "Tidur",       en: "Sleep" },
+  travel:   { ic: "🚌", c: "#8a8578", id: "Perjalanan",  en: "Travel" },
+  break:    { ic: "☕", c: "#a37b5e", id: "Istirahat",   en: "Break" },
+  planning: { ic: "🗒️", c: "#6b7f4a", id: "Perencanaan", en: "Planning" },
+  social:   { ic: "👥", c: "#c2607a", id: "Sosial",      en: "Social" },
+};
+const catName = (k) => (CATS[k] ? CATS[k][LANG === "en" ? "en" : "id"] : k);
+const catIcon = (k) => (CATS[k] ? CATS[k].ic : "•");
+const catColor = (k) => (CATS[k] ? CATS[k].c : "#999");
+
+const HCATS = {
+  health:       { ic: "💪", id: "Kesehatan",   en: "Health" },
+  learning:     { ic: "📚", id: "Belajar",     en: "Learning" },
+  productivity: { ic: "⚡", id: "Produktivitas", en: "Productivity" },
+  mindfulness:  { ic: "🧘", id: "Ketenangan",  en: "Mindfulness" },
+  social:       { ic: "👥", id: "Sosial",      en: "Social" },
+  spiritual:    { ic: "🤲", id: "Spiritual",   en: "Spiritual" },
+  finance:      { ic: "💰", id: "Keuangan",    en: "Finance" },
+};
+const hcatName = (k) => (HCATS[k] ? HCATS[k][LANG === "en" ? "en" : "id"] : k);
+const hcatIcon = (k) => (HCATS[k] ? HCATS[k].ic : "•");
+
+/* ---------- state ---------- */
+const KEY = "ritma.v1";
+let S = null;
+let VIEW = "today";
+let SCHED_TAB = null;      // id of schedule being edited in Jadwal view
+let SCHED_MODE = "timeline";
+
+function blankState() {
+  return {
+    v: 1,
+    onboarded: false,
+    user: { name: "", routineType: "student", focusAreas: ["health", "learning"] },
+    prefs: {
+      lang: "id", theme: "system", fontSize: "m", timeFormat: "24", weekStart: "mon",
+      showEmpty: true,
+      notifEnabled: true, sound: true, vibrate: true,
+      // ends before dawn so the earliest prayer/exercise reminders are not swallowed
+      quietStart: "22:00", quietEnd: "05:00", maxPerDay: 10,
+      // jadwal sholat otomatis (bawaan: Yogyakarta); pengingat sholat tidak terkena jam tenang
+      prayer: { enabled: true, place: "Yogyakarta", lat: -7.7956, lng: 110.3695,
+                remind: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, offset: -10 },
+      defaultOffset: -10,
+      dailyCheckin: true, checkinTime: "20:30",
+      pausedUntil: null,
+    },
+    schedules: [],
+    habits: [],
+    habitLog: {},     // "habitId|YYYY-MM-DD" -> {done, at, difficulty, motivation, note}
+    actLog: {},       // "activityId|YYYY-MM-DD" -> {done, at, note}
+    notifSent: {},    // "YYYY-MM-DD" -> {n:int, keys:{k:1}}
+    notifLog: [],     // [{ts,title,body,status,ref}]
+    snooze: {},       // key -> minute-of-day
+    seenMilestones: {},
+  };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== "object") return null;
+    const base = blankState();
+    return Object.assign(base, o, { prefs: Object.assign(base.prefs, o.prefs || {}), user: Object.assign(base.user, o.user || {}) });
+  } catch (e) { console.warn("load failed", e); return null; }
+}
+let saveTimer = null;
+function save(immediate) {
+  const doIt = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast(L("Gagal menyimpan", "Save failed"), L("Penyimpanan browser penuh atau diblokir.", "Browser storage is full or blocked."), "bad"); } };
+  if (immediate) { clearTimeout(saveTimer); doIt(); return; }
+  clearTimeout(saveTimer); saveTimer = setTimeout(doIt, 250);
+}
+
+/* =========================================================================
+   Schedule templates (seeded at onboarding, fully editable afterwards)
+   ========================================================================= */
+const A = (name, en, category, startTime, duration, opt) => Object.assign({
+  id: uid("act"), name, nameEn: en, category, startTime, duration,
+  isFixed: true, priority: "medium", location: "", notes: "",
+  reminderEnabled: false, reminderOffset: -10,
+}, opt || {});
+
+function templateFor(type, variant) {
+  const weekend = variant === "weekend";
+  const base = {
+    student: () => weekend ? [
+      A("Bangun tidur", "Wake up", "routine", "07:00", 20),
+      A("Hening pagi", "Quiet time", "planning", "07:20", 15),
+      A("Sarapan", "Breakfast", "meal", "07:40", 25),
+      A("Olahraga", "Exercise", "exercise", "08:10", 45, { isFixed: false, reminderEnabled: true }),
+      A("Belajar mandiri", "Self study", "learning", "09:30", 120, { isFixed: false, priority: "high" }),
+      A("Makan siang", "Lunch", "meal", "12:00", 40),
+      A("Waktu bebas", "Free time", "leisure", "13:00", 180, { isFixed: false, priority: "low" }),
+      A("Beres-beres kamar", "Tidy up", "routine", "16:00", 30, { isFixed: false, priority: "low" }),
+      A("Makan malam", "Dinner", "meal", "18:30", 40),
+      A("Waktu keluarga / teman", "Family / friends", "social", "19:30", 90, { isFixed: false }),
+      A("Review mingguan", "Weekly review", "planning", "21:00", 20, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "22:30", 480, { priority: "high", reminderEnabled: true }),
+    ] : [
+      A("Bangun tidur", "Wake up", "routine", "05:30", 20, { priority: "high" }),
+      A("Olahraga pagi", "Morning exercise", "exercise", "06:10", 30, { reminderEnabled: true }),
+      A("Sarapan", "Breakfast", "meal", "06:45", 25),
+      A("Perjalanan ke kampus", "Commute", "travel", "07:15", 35),
+      A("Kuliah / kelas", "Classes", "work", "08:00", 240, { priority: "high" }),
+      A("Makan siang", "Lunch", "meal", "12:00", 40),
+      A("Kelas sore / tugas", "Afternoon class / assignments", "work", "13:00", 180, { priority: "high" }),
+      A("Istirahat & kopi", "Break & coffee", "break", "16:00", 20, { isFixed: false, priority: "low" }),
+      A("Belajar skill", "Skill learning", "learning", "16:30", 60, { isFixed: false, priority: "high", reminderEnabled: true }),
+      A("Makan malam", "Dinner", "meal", "18:20", 35),
+      A("Kerjakan tugas", "Homework", "work", "19:00", 90, { isFixed: false, priority: "high" }),
+      A("Review & refleksi", "Review & reflection", "planning", "20:45", 15, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "22:00", 450, { priority: "high", reminderEnabled: true }),
+    ],
+    professional: () => weekend ? [
+      A("Bangun tidur", "Wake up", "routine", "07:30", 20),
+      A("Sarapan santai", "Slow breakfast", "meal", "08:00", 40),
+      A("Olahraga", "Exercise", "exercise", "09:00", 60, { isFixed: false, reminderEnabled: true }),
+      A("Urusan rumah", "Errands", "routine", "10:30", 90, { isFixed: false, priority: "low" }),
+      A("Makan siang", "Lunch", "meal", "12:30", 45),
+      A("Belajar / proyek pribadi", "Learning / side project", "learning", "14:00", 90, { isFixed: false }),
+      A("Sosial", "Social", "social", "17:00", 120, { isFixed: false, priority: "low" }),
+      A("Makan malam", "Dinner", "meal", "19:00", 45),
+      A("Rencana minggu depan", "Plan next week", "planning", "20:30", 30, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "22:30", 450, { priority: "high" }),
+    ] : [
+      A("Bangun tidur", "Wake up", "routine", "05:45", 20, { priority: "high" }),
+      A("Hening pagi", "Quiet time", "planning", "06:05", 15),
+      A("Olahraga pagi", "Morning workout", "exercise", "06:20", 40, { reminderEnabled: true }),
+      A("Sarapan", "Breakfast", "meal", "07:05", 25),
+      A("Perjalanan ke kantor", "Commute", "travel", "07:35", 40),
+      A("Deep work", "Deep work", "work", "08:30", 150, { priority: "high" }),
+      A("Rapat / kolaborasi", "Meetings", "work", "11:00", 60),
+      A("Makan siang", "Lunch", "meal", "12:00", 45),
+      A("Kerja sore", "Afternoon work", "work", "13:00", 180, { priority: "high" }),
+      A("Istirahat & jalan kaki", "Break & walk", "break", "16:00", 20, { isFixed: false, priority: "low" }),
+      A("Perjalanan pulang", "Commute home", "travel", "17:30", 40),
+      A("Makan malam", "Dinner", "meal", "18:40", 40),
+      A("Belajar skill", "Skill learning", "learning", "19:30", 60, { isFixed: false, priority: "high", reminderEnabled: true }),
+      A("Review & refleksi", "Review & reflection", "planning", "21:00", 15, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "22:15", 450, { priority: "high", reminderEnabled: true }),
+    ],
+    freelancer: () => [
+      A("Bangun tidur", "Wake up", "routine", "07:00", 20),
+      A("Hening pagi / jurnal", "Quiet time / journal", "planning", "07:20", 20),
+      A("Olahraga", "Exercise", "exercise", "07:45", 40, { isFixed: false, reminderEnabled: true }),
+      A("Sarapan", "Breakfast", "meal", "08:30", 25),
+      A("Blok kerja klien", "Client work block", "work", "09:00", 180, { priority: "high" }),
+      A("Makan siang", "Lunch", "meal", "12:15", 45),
+      A("Admin & komunikasi", "Admin & comms", "work", "13:15", 60, { isFixed: false }),
+      A("Blok kerja kedua", "Second work block", "work", "14:30", 150, { priority: "high" }),
+      A("Jalan sore", "Evening walk", "exercise", "17:15", 30, { isFixed: false }),
+      A("Makan malam", "Dinner", "meal", "18:30", 40),
+      A("Belajar skill", "Skill learning", "learning", "19:30", 60, { isFixed: false, reminderEnabled: true }),
+      A("Tutup hari & rencana besok", "Shutdown & plan tomorrow", "planning", "21:00", 20, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "22:30", 450, { priority: "high" }),
+    ],
+    parent: () => [
+      A("Bangun tidur", "Wake up", "routine", "05:00", 20, { priority: "high" }),
+      A("Hening pagi", "Quiet time", "planning", "05:20", 15),
+      A("Waktu pribadi (olahraga/baca)", "Personal time", "exercise", "05:35", 30, { isFixed: false, reminderEnabled: true }),
+      A("Siapkan sarapan keluarga", "Family breakfast prep", "meal", "06:15", 45),
+      A("Antar anak", "School run", "travel", "07:00", 40),
+      A("Kerja / urusan utama", "Work / main tasks", "work", "08:00", 240, { priority: "high" }),
+      A("Makan siang", "Lunch", "meal", "12:15", 40),
+      A("Kerja sore", "Afternoon work", "work", "13:00", 150, { priority: "high" }),
+      A("Jemput anak", "Pick up kids", "travel", "15:45", 40),
+      A("Waktu anak", "Kids time", "social", "16:30", 90, { priority: "high" }),
+      A("Makan malam keluarga", "Family dinner", "meal", "18:30", 45),
+      A("Rutinitas tidur anak", "Kids bedtime", "routine", "19:30", 45),
+      A("Waktu tenang", "Wind down", "leisure", "20:30", 45, { isFixed: false }),
+      A("Review & refleksi", "Review & reflection", "planning", "21:20", 15, { reminderEnabled: true }),
+      A("Tidur", "Sleep", "sleep", "21:45", 450, { priority: "high", reminderEnabled: true }),
+    ],
+  };
+  const fn = base[type] || base.student;
+  return fn();
+}
+
+function seedSchedules(type) {
+  return [
+    { id: uid("sch"), name: L("Hari Kerja", "Weekday"), type: "weekday", dayFilter: [1, 2, 3, 4, 5], activities: templateFor(type, "weekday") },
+    { id: uid("sch"), name: L("Akhir Pekan", "Weekend"), type: "weekend", dayFilter: [0, 6], activities: templateFor(type, "weekend") },
+  ];
+}
+
+/* curated habit suggestions per focus area */
+const HABIT_SUGGESTIONS = {
+  health: [
+    { name: "Olahraga 20 menit", en: "Exercise 20 minutes", cat: "health", tiny: L("Pakai sepatu olahraga saja", "Just put on your shoes"), why: L("Punya energi lebih sepanjang hari", "Have more energy all day") },
+    { name: "Minum 8 gelas air", en: "Drink 8 glasses of water", cat: "health", tiny: L("Satu gelas setelah bangun", "One glass after waking up"), why: L("Tetap terhidrasi & fokus", "Stay hydrated and focused") },
+    { name: "Tidur sebelum jam 22:30", en: "Sleep before 22:30", cat: "health", tiny: L("Taruh HP di luar kamar", "Leave phone outside the bedroom"), why: L("Bangun tanpa rasa berat", "Wake up without grogginess") },
+  ],
+  learning: [
+    { name: "Belajar skill 30 menit", en: "Study a skill 30 minutes", cat: "learning", tiny: L("Buka materi selama 2 menit", "Open the material for 2 minutes"), why: L("Membangun keahlian yang bisa dijual", "Build a marketable skill") },
+    { name: "Baca 10 halaman", en: "Read 10 pages", cat: "learning", tiny: L("Baca 1 halaman", "Read 1 page"), why: L("Menambah wawasan tiap hari", "Learn something every day") },
+  ],
+  productivity: [
+    { name: "Tulis 3 prioritas hari ini", en: "Write today's top 3", cat: "productivity", tiny: L("Tulis 1 prioritas", "Write 1 priority"), why: L("Hari jadi terarah, bukan reaktif", "Direct the day instead of reacting") },
+    { name: "Inbox zero 15 menit", en: "Inbox zero 15 minutes", cat: "productivity", tiny: L("Bersihkan 5 email", "Clear 5 emails"), why: L("Pikiran lebih lega", "Lighter mental load") },
+  ],
+  mindfulness: [
+    { name: "Meditasi 10 menit", en: "Meditate 10 minutes", cat: "mindfulness", tiny: L("Tarik napas dalam 3 kali", "Take 3 deep breaths"), why: L("Lebih tenang menghadapi tekanan", "Handle pressure more calmly") },
+    { name: "Jurnal syukur 3 hal", en: "Gratitude journal, 3 things", cat: "mindfulness", tiny: L("Tulis 1 hal", "Write 1 thing"), why: L("Melatih fokus pada hal baik", "Train focus on what is good") },
+  ],
+  social: [
+    { name: "Hubungi 1 orang terdekat", en: "Reach out to 1 person", cat: "social", tiny: L("Kirim satu pesan singkat", "Send one short message"), why: L("Menjaga hubungan tetap hangat", "Keep relationships warm") },
+  ],
+  spiritual: [
+    { name: "Sholat tepat waktu", en: "Pray on time", cat: "spiritual", tiny: L("Ambil wudhu saat azan", "Do wudhu when the adhan starts"), why: L("Menjaga ketenangan batin", "Keep inner calm") },
+    { name: "Baca 1 halaman kitab", en: "Read 1 page of scripture", cat: "spiritual", tiny: L("Buka dan baca 1 ayat", "Open and read 1 verse"), why: L("Merawat sisi spiritual", "Nurture the spiritual side") },
+  ],
+  finance: [
+    { name: "Catat pengeluaran harian", en: "Log daily expenses", cat: "finance", tiny: L("Catat 1 transaksi", "Log 1 transaction"), why: L("Tahu ke mana uang pergi", "Know where the money goes") },
+  ],
+};
+
+/* =========================================================================
+   Schedule helpers
+   ========================================================================= */
+function scheduleForDate(dateKey) {
+  const dow = parseKey(dateKey).getDay();
+  const s = S.schedules.find((x) => (x.dayFilter || []).includes(dow));
+  return s || S.schedules[0] || null;
+}
+/* ---------- jadwal sholat otomatis ---------- */
+const PRAYERS = [
+  ["fajr", "Subuh"], ["dhuhr", "Dzuhur"], ["asr", "Ashar"], ["maghrib", "Maghrib"], ["isha", "Isya"],
+];
+const PRAYER_CITIES = [
+  ["Yogyakarta", -7.7956, 110.3695], ["Bantul", -7.8881, 110.3289], ["Sleman", -7.7162, 110.3554],
+  ["Magelang", -7.4706, 110.2178], ["Surakarta", -7.5755, 110.8243], ["Semarang", -6.9667, 110.4167],
+  ["Jakarta", -6.2088, 106.8456], ["Bandung", -6.9175, 107.6191], ["Surabaya", -7.2575, 112.7521],
+  ["Malang", -7.9666, 112.6326],
+];
+const prayerCache = {};
+/** Waktu sholat untuk satu tanggal di lokasi tersimpan, sebagai "HH:MM" waktu perangkat. */
+function prayerTimes(dateKey) {
+  const pr = S.prefs.prayer;
+  if (!pr || !pr.enabled || !Number.isFinite(pr.lat) || !Number.isFinite(pr.lng) || !window.RitmaPrayer) return null;
+  const ck = dateKey + "|" + pr.lat + "|" + pr.lng;
+  if (prayerCache[ck]) return prayerCache[ck];
+  try {
+    const t = window.RitmaPrayer.times(pr.lat, pr.lng, parseKey(dateKey));
+    const out = {};
+    for (const k of ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"]) out[k] = pad2(t[k].getHours()) + ":" + pad2(t[k].getMinutes());
+    return (prayerCache[ck] = out);
+  } catch (e) { return null; }
+}
+/** Lima kegiatan sholat untuk tanggal itu. Id-nya tetap per waktu sholat supaya centang dan jangkar bekerja. */
+function prayerActs(dateKey) {
+  const t = prayerTimes(dateKey);
+  if (!t) return [];
+  const pr = S.prefs.prayer;
+  return PRAYERS.map(([k, nm]) => ({
+    id: "pr_" + k, name: "Sholat " + nm, nameEn: "", category: "prayer",
+    startTime: t[k], duration: 15, isFixed: true, priority: "high", location: "", notes: "",
+    reminderEnabled: !!(pr.remind && pr.remind[k]), reminderOffset: pr.offset ?? -10, auto: true,
+  }));
+}
+/** Saat jadwal sholat otomatis aktif, kegiatan sholat jam tetap buatan sendiri disembunyikan agar tidak dobel. */
+const isManualPrayer = (a) => /^sholat\b/i.test(a.name || "") && !a.auto;
+function withPrayers(list, dateKey) {
+  const auto = prayerActs(dateKey);
+  const base = auto.length ? list.filter((a) => !isManualPrayer(a)) : list.slice();
+  return base.concat(auto).sort((a, b) => hm2min(a.startTime) - hm2min(b.startTime));
+}
+function actsFor(dateKey) {
+  const s = scheduleForDate(dateKey);
+  if (!s) return prayerActs(dateKey);
+  return withPrayers(s.activities, dateKey);
+}
+function findActivity(id) {
+  for (const s of S.schedules) { const a = s.activities.find((x) => x.id === id); if (a) return a; }
+  if (typeof id === "string" && id.startsWith("pr_")) return prayerActs(today()).find((x) => x.id === id) || null;
+  return null;
+}
+function actName(a) { return LANG === "en" && a.nameEn ? a.nameEn : a.name; }
+function actEnd(a) { return hm2min(a.startTime) + a.duration; }
+
+/** Overlaps within one schedule. Returns array of [a,b] pairs. */
+function conflictsIn(sch, ignoreId) {
+  const list = sch.activities.filter((a) => a.id !== ignoreId).slice().sort((a, b) => hm2min(a.startTime) - hm2min(b.startTime));
+  const out = [];
+  for (let i = 0; i < list.length - 1; i++) {
+    const a = list[i], b = list[i + 1];
+    if (a.category === "sleep" || b.category === "sleep") continue; // sleep wraps past midnight
+    if (actEnd(a) > hm2min(b.startTime)) out.push([a, b]);
+  }
+  return out;
+}
+/** Free gaps >= minGap minutes between activities, within waking window. */
+function gapsIn(list, minGap) {
+  const out = [];
+  const awake = list.filter((a) => a.category !== "sleep");
+  for (let i = 0; i < awake.length - 1; i++) {
+    const end = actEnd(awake[i]), next = hm2min(awake[i + 1].startTime);
+    if (next - end >= minGap) out.push({ from: end, to: next, len: next - end, after: awake[i], before: awake[i + 1] });
+  }
+  return out;
+}
+
+const actLogKey = (id, d) => id + "|" + d;
+function actDone(id, d) { const r = S.actLog[actLogKey(id, d)]; return !!(r && r.done); }
+function toggleAct(id, d) {
+  const k = actLogKey(id, d);
+  const cur = S.actLog[k];
+  if (cur && cur.done) { delete S.actLog[k]; return false; }
+  S.actLog[k] = { done: true, at: min2hm(nowMin()) };
+  return true;
+}
+function adherence(dateKey) {
+  const list = actsFor(dateKey).filter((a) => a.category !== "sleep");
+  const past = list.filter((a) => dateKey < today() || actEnd(a) <= nowMin());
+  const done = past.filter((a) => actDone(a.id, dateKey)).length;
+  return { done, total: past.length, all: list.length, rate: past.length ? done / past.length : null };
+}
+
+/* =========================================================================
+   Habit helpers — frequency, due dates, streaks, stats
+   ========================================================================= */
+function weekStartOf(d) {
+  const ws = S.prefs.weekStart === "sun" ? 0 : 1;
+  const x = new Date(d); x.setHours(0, 0, 0, 0);
+  x.setDate(x.getDate() - ((x.getDay() - ws + 7) % 7));
+  return x;
+}
+const logKey = (h, d) => h + "|" + d;
+function entry(habitId, dateKey) { return S.habitLog[logKey(habitId, dateKey)] || null; }
+function isDone(habitId, dateKey) { const e = entry(habitId, dateKey); return !!(e && e.done); }
+
+function freqLabel(h) {
+  const f = h.frequency || { type: "daily" };
+  if (f.type === "daily") return L("Setiap hari", "Daily");
+  if (f.type === "count") return f.count + L("× / minggu", "× / week");
+  const ds = (f.days || []).slice().sort();
+  if (ds.join() === "1,2,3,4,5") return L("Hari kerja", "Weekdays");
+  if (ds.join() === "0,6") return L("Akhir pekan", "Weekends");
+  return ds.map(dowShort).join(", ") || L("Belum diatur", "Not set");
+}
+function weekCount(h, anyDate) {
+  const ws = weekStartOf(parseKey(anyDate));
+  let n = 0;
+  for (let i = 0; i < 7; i++) { const k = dkey(addDays(ws, i)); if (k > anyDate) break; if (isDone(h.id, k)) n++; }
+  return n;
+}
+/** Is this habit expected on that date? */
+function isDue(h, dateKey) {
+  if (h.status !== "active") return false;
+  if (dateKey < h.startDate) return false;
+  if (S.prefs.pausedUntil && dateKey <= S.prefs.pausedUntil) return false;
+  const f = h.frequency || { type: "daily" };
+  if (f.type === "daily") return true;
+  if (f.type === "days") return (f.days || []).includes(parseKey(dateKey).getDay());
+  if (f.type === "count") {
+    if (isDone(h.id, dateKey)) return true;
+    return weekCount(h, dateKey) < (f.count || 3);
+  }
+  return true;
+}
+function habitsDue(dateKey) { return S.habits.filter((h) => isDue(h, dateKey)); }
+/**
+ * Does this day belong in a day-by-day chart for this habit?
+ * A "3× per week" habit is not owed on any particular day, so only the days it
+ * actually happened are charted — otherwise a perfectly kept habit reads as red.
+ */
+function dayCounts(h, dateKey) {
+  if ((h.frequency || {}).type === "count") return isDone(h.id, dateKey);
+  return isDue(h, dateKey) || isDone(h.id, dateKey);
+}
+
+/**
+ * The activity a habit is anchored to, as it exists on that date's schedule.
+ * Weekday and weekend schedules hold separate copies of "Sarapan" with different ids,
+ * so match by id first, then by the same name, then by the same category.
+ */
+function anchorActivity(h, dateKey) {
+  const an = h.anchor || {};
+  if (an.type !== "after-activity" || !an.value) return null;
+  const list = actsFor(dateKey);
+  const direct = list.find((x) => x.id === an.value);
+  if (direct) return direct;
+  const orig = findActivity(an.value);
+  if (!orig) return null;
+  const norm = (t) => String(t || "").trim().toLowerCase();
+  return list.find((x) => norm(x.name) === norm(orig.name)) ||
+         list.find((x) => x.category === orig.category && x.category !== "sleep") || null;
+}
+/** Resolved clock time for a habit on a date: explicit time, else anchor activity end. */
+function habitTime(h, dateKey) {
+  if (h.reminderTime) return h.reminderTime;
+  const an = h.anchor || {};
+  if (an.type === "time" && an.value) return an.value;
+  const a = anchorActivity(h, dateKey);
+  if (a) return min2hm(actEnd(a));
+  return null;
+}
+function anchorText(h, dateKey) {
+  const an = h.anchor || {};
+  if (an.type === "after-activity") {
+    const a = anchorActivity(h, dateKey || today()) || findActivity(an.value);
+    if (a) return L("Setelah ", "After ") + actName(a) + " (" + fmtTime(min2hm(actEnd(a))) + ")";
+  }
+  if (an.type === "time" && an.value) return L("Pukul ", "At ") + fmtTime(an.value);
+  if (an.type === "location" && an.value) return L("Saat sampai di ", "When I arrive at ") + an.value;
+  return null;
+}
+function intentionSentence(h) {
+  const a = anchorText(h);
+  if (!a) return null;
+  return LANG === "en"
+    ? a + ", I will " + h.name.toLowerCase() + "."
+    : a + ", saya akan " + h.name.toLowerCase() + ".";
+}
+
+/** Consecutive completed due-days ending today (or yesterday if today still open). */
+function streakOf(h) {
+  const f = h.frequency || { type: "daily" };
+  if (f.type === "count") return weekStreakOf(h);
+  let d = new Date(); d.setHours(0, 0, 0, 0);
+  if (isDue(h, dkey(d)) && !isDone(h.id, dkey(d))) d = addDays(d, -1);
+  const start = parseKey(h.startDate);
+  let n = 0, guard = 0;
+  while (d >= start && guard++ < 2000) {
+    const k = dkey(d);
+    if (isDue(h, k) || isDone(h.id, k)) { if (isDone(h.id, k)) n++; else break; }
+    d = addDays(d, -1);
+  }
+  return n;
+}
+/** For "N per week" habits the streak is measured in consecutive satisfied weeks. */
+function weekStreakOf(h) {
+  const target = (h.frequency && h.frequency.count) || 3;
+  let ws = weekStartOf(new Date());
+  let n = 0, guard = 0;
+  const startWs = weekStartOf(parseKey(h.startDate));
+  // current week only counts once the target is met
+  while (ws >= startWs && guard++ < 300) {
+    let c = 0;
+    for (let i = 0; i < 7; i++) { const k = dkey(addDays(ws, i)); if (k > today()) break; if (isDone(h.id, k)) c++; }
+    if (c >= target) n++;
+    else if (n > 0 || dkey(ws) !== dkey(weekStartOf(new Date()))) break;
+    ws = addDays(ws, -7);
+  }
+  return n;
+}
+function bestStreakOf(h) {
+  const f = h.frequency || { type: "daily" };
+  let best = 0, cur = 0, guard = 0;
+  if (f.type === "count") {
+    // measured in consecutive weeks that met the target
+    let ws = weekStartOf(parseKey(h.startDate));
+    const cw = weekStartOf(new Date());
+    while (ws <= cw && guard++ < 300) {
+      const w = weekTally(h, ws);
+      if (w.met) { cur++; best = Math.max(best, cur); }
+      else if (!w.current) cur = 0;      // an unfinished current week does not break it
+      ws = addDays(ws, 7);
+    }
+    return Math.max(best, streakOf(h));
+  }
+  let d = parseKey(h.startDate); const end = new Date(); end.setHours(0, 0, 0, 0);
+  while (d <= end && guard++ < 3000) {
+    const k = dkey(d);
+    if (isDue(h, k) || isDone(h.id, k)) {
+      if (isDone(h.id, k)) { cur++; best = Math.max(best, cur); } else cur = 0;
+    }
+    d = addDays(d, 1);
+  }
+  return Math.max(best, streakOf(h));
+}
+/** One week of a count-type habit: how many were done, and whether the target was met. */
+function weekTally(h, ws) {
+  const target = (h.frequency && h.frequency.count) || 3;
+  const t = today();
+  let n = 0, elapsed = 0;
+  for (let i = 0; i < 7; i++) {
+    const k = dkey(addDays(ws, i));
+    if (k > t) break;
+    elapsed++;
+    if (isDone(h.id, k)) n++;
+  }
+  return { start: dkey(ws), n, target, elapsed, met: n >= target, current: elapsed < 7 };
+}
+/** Last n weeks of a count-type habit, newest first. */
+function recentWeeks(h, n) {
+  const out = [];
+  let ws = weekStartOf(new Date());
+  const startWs = weekStartOf(parseKey(h.startDate));
+  let guard = 0;
+  while (out.length < n && ws >= startWs && guard++ < 200) {
+    const w = weekTally(h, ws);
+    if (!w.current || w.elapsed >= 3) out.push(w);   // ignore a week barely started
+    ws = addDays(ws, -7);
+  }
+  return out;
+}
+/** Stats over the habit's whole life. Today counts only if already done. */
+function statsOf(h) {
+  if ((h.frequency || {}).type === "count") return statsCount(h);
+  let due = 0, done = 0, totalDone = 0, diffSum = 0, diffN = 0, motSum = 0, motN = 0;
+  const byDow = Array(7).fill(0), dueDow = Array(7).fill(0);
+  const buckets = { pagi: 0, siang: 0, sore: 0, malam: 0 };
+  let d = parseKey(h.startDate); const t = today(); let guard = 0;
+  while (dkey(d) <= t && guard++ < 3000) {
+    const k = dkey(d);
+    const e = entry(h.id, k);
+    const dd = isDue(h, k);
+    if (dd && (k < t || (e && e.done))) { due++; dueDow[d.getDay()]++; }
+    if (e && e.done) {
+      done += dd ? 1 : 0; totalDone++; byDow[d.getDay()]++;
+      if (e.difficulty) { diffSum += e.difficulty; diffN++; }
+      if (e.motivation) { motSum += e.motivation; motN++; }
+      const m = hm2min(e.at || "");
+      if (m != null) buckets[m < 660 ? "pagi" : m < 900 ? "siang" : m < 1080 ? "sore" : "malam"]++;
+    }
+    d = addDays(d, 1);
+  }
+  return {
+    due, done, totalDone,
+    rate: due ? done / due : null,
+    avgDiff: diffN ? diffSum / diffN : null,
+    avgMot: motN ? motSum / motN : null,
+    byDow, dueDow, buckets,
+    streak: streakOf(h), best: bestStreakOf(h),
+    progress: clamp(totalDone / (h.targetDays || 66), 0, 1),
+  };
+}
+/** Count-type habits are judged per week: hitting 3 of 3 is 100%, not 3 of 7. */
+function statsCount(h) {
+  let due = 0, done = 0, totalDone = 0, diffSum = 0, diffN = 0, motSum = 0, motN = 0;
+  const byDow = Array(7).fill(0), dueDow = Array(7).fill(0);
+  const buckets = { pagi: 0, siang: 0, sore: 0, malam: 0 };
+  const t = today();
+  let ws = weekStartOf(parseKey(h.startDate));
+  const cw = weekStartOf(new Date());
+  let guard = 0;
+  while (ws <= cw && guard++ < 300) {
+    const w = weekTally(h, ws);
+    // a week in progress is only held to the share of it that has elapsed
+    due += w.current ? Math.min(w.target, Math.round(w.target * w.elapsed / 7)) : w.target;
+    done += Math.min(w.n, w.target);
+    ws = addDays(ws, 7);
+  }
+  let d = parseKey(h.startDate); guard = 0;
+  while (dkey(d) <= t && guard++ < 3000) {
+    const e = entry(h.id, dkey(d));
+    if (e && e.done) {
+      totalDone++; byDow[d.getDay()]++; dueDow[d.getDay()]++;
+      if (e.difficulty) { diffSum += e.difficulty; diffN++; }
+      if (e.motivation) { motSum += e.motivation; motN++; }
+      const m = hm2min(e.at || "");
+      if (m != null) buckets[m < 660 ? "pagi" : m < 900 ? "siang" : m < 1080 ? "sore" : "malam"]++;
+    }
+    d = addDays(d, 1);
+  }
+  return {
+    due, done, totalDone,
+    rate: due ? clamp(done / due, 0, 1) : null,
+    avgDiff: diffN ? diffSum / diffN : null,
+    avgMot: motN ? motSum / motN : null,
+    byDow, dueDow, buckets,
+    streak: streakOf(h), best: bestStreakOf(h),
+    progress: clamp(totalDone / (h.targetDays || 66), 0, 1),
+  };
+}
+/** The most recent n logged completions, newest first — used for effort ratings. */
+function recentEntries(h, n) {
+  const out = [];
+  let d = new Date(); d.setHours(0, 0, 0, 0);
+  const start = parseKey(h.startDate);
+  let guard = 0;
+  while (out.length < n && d >= start && guard++ < 400) {
+    const e = entry(h.id, dkey(d));
+    if (e && e.done) out.push(e);
+    d = addDays(d, -1);
+  }
+  return out;
+}
+/** Recent window helper: last N due days (excluding today if still open). */
+function recentDue(h, n) {
+  const out = []; let d = new Date(); d.setHours(0, 0, 0, 0);
+  if (isDue(h, dkey(d)) && !isDone(h.id, dkey(d))) d = addDays(d, -1);
+  const start = parseKey(h.startDate); let guard = 0;
+  while (out.length < n && d >= start && guard++ < 400) {
+    const k = dkey(d);
+    if (isDue(h, k) || isDone(h.id, k)) out.push({ date: k, done: isDone(h.id, k), e: entry(h.id, k) });
+    d = addDays(d, -1);
+  }
+  return out;
+}
+
+/* =========================================================================
+   Adaptive coaching — every card is derived from logged data, with a
+   minimum sample size so the app never invents a pattern it cannot see.
+   ========================================================================= */
+const MILESTONES = [7, 21, 30, 66, 100];
+
+function coachCards() {
+  const out = [];
+  const t = today();
+
+  for (const h of S.habits) {
+    if (h.status !== "active") continue;
+    const st = statsOf(h);
+    const isCount = (h.frequency || {}).type === "count";
+    const unit = isCount ? L("minggu", "weeks") : L("hari", "days");
+    const rec = isCount ? [] : recentDue(h, 7);
+    const wks = isCount ? recentWeeks(h, 4) : [];
+    const missed = isCount ? wks.filter((w) => !w.met && !w.current).length : rec.filter((r) => !r.done).length;
+    const window = isCount ? wks.filter((w) => !w.current).length : rec.length;
+
+    // 1) milestone reached — celebrate once
+    const ms = MILESTONES.filter((m) => st.streak >= m).pop();
+    if (ms && S.seenMilestones[h.id + "|" + ms] !== true) {
+      out.push({
+        kind: "good", score: 100, habit: h.id,
+        title: st.streak > ms
+          ? L("Lewat " + ms + " " + unit + ": " + h.name + " (sekarang " + st.streak + ")", "Past " + ms + " " + unit + ": " + h.name + " (now " + st.streak + ")")
+          : L(ms + " " + unit + " berturut-turut: " + h.name, ms + "-" + (isCount ? "week" : "day") + " streak: " + h.name),
+        body: ms >= 66
+          ? L("Dalam riset Lally dkk. (2010), median waktu sampai perilaku terasa otomatis adalah 66 hari. Kamu sudah sampai di sana.", "Lally (2010): ~66 days for a behaviour to become automatic. You got there.")
+          : ms >= 21 ? L("Tiga minggu berjalan. Sekarang tinggal menjaganya.", "The riskiest phase is behind you. Now it is maintenance.")
+          : L("Satu minggu penuh. Awal yang baik.", "The first week is the hardest, and you cleared it."),
+        acts: [{ label: L("Oke, catat", "Got it"), act: "seen-ms", id: h.id, ms }],
+      });
+    }
+
+    // 2) repeated misses -> shrink or move
+    if ((isCount && window >= 3 && missed >= 2) || (!isCount && window >= 4 && missed >= 3)) {
+      out.push({
+        kind: "warn", score: 90, habit: h.id,
+        title: isCount
+          ? L("“" + h.name + "” meleset dari target di " + missed + " dari " + window + " minggu terakhir", "“" + h.name + "” fell short in " + missed + " of the last " + window + " weeks")
+          : L("“" + h.name + "” terlewat " + missed + "× dari " + window + " terakhir", "“" + h.name + "” missed " + missed + " of the last " + window),
+        body: L("Terlewat itu data, bukan kegagalan. Dalam model BJ Fogg, kalau perilaku tidak terjadi, biasanya kemampuan atau pemicunya yang kurang, bukan niatmu.",
+                "A miss is data, not failure. In BJ Fogg's model a behaviour that does not happen means ability or prompt is short — not your intent."),
+        acts: [
+          { label: L("Kecilkan jadi versi mini", "Shrink to tiny version"), act: "shrink", id: h.id },
+          { label: L("Ubah waktu", "Change time"), act: "edit-habit", id: h.id },
+        ],
+      });
+    }
+
+    // 3) difficulty consistently high
+    const diffs = recentEntries(h, 7).filter((e) => e.difficulty).map((e) => e.difficulty);
+    if (diffs.length >= 3) {
+      const avg = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      if (avg >= 4) out.push({
+        kind: "warn", score: 70, habit: h.id,
+        title: L("“" + h.name + "” terasa berat (rata-rata " + avg.toFixed(1) + "/5)", "“" + h.name + "” feels hard (avg " + avg.toFixed(1) + "/5)"),
+        body: L("Kebiasaan yang butuh tekad besar tiap hari jarang bertahan. Turunkan porsinya sampai terasa hampir terlalu mudah.",
+                "Habits that need willpower every day rarely last. Cut the size until it feels almost too easy."),
+        acts: [{ label: L("Kecilkan target", "Reduce the target"), act: "shrink", id: h.id }],
+      });
+      if (avg <= 1.6 && st.rate != null && st.rate >= 0.9 && st.totalDone >= 10) out.push({
+        kind: "good", score: 40, habit: h.id,
+        title: L("“" + h.name + "” sudah terlalu mudah", "“" + h.name + "” has become easy"),
+        body: L("Konsistensi " + Math.round(st.rate * 100) + "% dengan tingkat kesulitan " + avg.toFixed(1) + "/5. Naikkan sedikit — tambah 5–10 menit, bukan dua kali lipat.",
+                Math.round(st.rate * 100) + "% consistency at difficulty " + avg.toFixed(1) + "/5. Nudge it up — add 5–10 minutes, not double."),
+        acts: [{ label: L("Ubah kebiasaan", "Edit habit"), act: "edit-habit", id: h.id }],
+      });
+    }
+
+    // 4) no prompt at all, and struggling
+    if (!h.reminderEnabled && st.rate != null && st.rate < 0.6 && st.due >= 4) out.push({
+      kind: "info", score: 80, habit: h.id,
+      title: L("“" + h.name + "” belum punya pemicu", "“" + h.name + "” has no prompt"),
+      body: L("Konsistensi " + Math.round(st.rate * 100) + "%. Tanpa pemicu, kamu hanya mengandalkan ingatan.",
+              Math.round(st.rate * 100) + "% consistency. The prompt is the P in B=MAP — without it you are relying on memory."),
+      acts: [{ label: L("Aktifkan pengingat", "Turn on reminder"), act: "edit-habit", id: h.id }],
+    });
+
+    // 5) no anchor -> suggest the strongest activity as an anchor
+    if ((!h.anchor || !h.anchor.value) && st.due >= 3) {
+      const best = strongestAnchorActivity();
+      if (best) out.push({
+        kind: "info", score: 60, habit: h.id,
+        title: L("Tempelkan “" + h.name + "” ke rutinitas yang sudah ada", "Anchor “" + h.name + "” to an existing routine"),
+        body: L("Niat implementasi (“setelah X, saya akan Y”; Gollwitzer, 1999) umumnya lebih efektif daripada target biasa. Kandidat terkuat: " + actName(best) + ".",
+                "Implementation intentions (“after X, I will Y”) beat plain goals. Strongest candidate: " + actName(best) + "."),
+        acts: [{ label: L("Tempelkan ke " + actName(best), "Anchor to " + actName(best)), act: "anchor-to", id: h.id, aid: best.id }],
+      });
+    }
+
+    // 6) time-of-day pattern (needs enough completions)
+    if (st.totalDone >= 8) {
+      const b = st.buckets; const keys = Object.keys(b);
+      const top = keys.reduce((a, k) => (b[k] > b[a] ? k : a), keys[0]);
+      const share = b[top] / st.totalDone;
+      if (share >= 0.6) {
+        const nm = { pagi: L("pagi", "the morning"), siang: L("siang", "midday"), sore: L("sore", "the afternoon"), malam: L("malam", "the evening") }[top];
+        const cur = habitTime(h, t);
+        const curB = cur == null ? null : (hm2min(cur) < 660 ? "pagi" : hm2min(cur) < 900 ? "siang" : hm2min(cur) < 1080 ? "sore" : "malam");
+        if (curB && curB !== top) out.push({
+          kind: "info", score: 65, habit: h.id,
+          title: L("Kamu sebenarnya melakukan “" + h.name + "” di " + nm, "You actually do “" + h.name + "” in " + nm),
+          body: L(Math.round(share * 100) + "% penyelesaian terjadi di " + nm + ", padahal jadwalnya pukul " + fmtTime(cur) + ". Geser jadwalnya ke kenyataan.",
+                  Math.round(share * 100) + "% of completions land in " + nm + ", but it is scheduled at " + fmtTime(cur) + ". Move the plan to match reality."),
+          acts: [{ label: L("Sesuaikan waktu", "Adjust the time"), act: "edit-habit", id: h.id }],
+        });
+      }
+    }
+  }
+
+  // 7) habit stacking opportunity from an actual gap in today's schedule
+  if (S.habits.filter((h) => h.status === "active").length < 6) {
+    const g = gapsIn(actsFor(t), 25)[0];
+    if (g) out.push({
+      kind: "info", score: 30,
+      title: L("Ada " + g.len + " menit kosong hari ini", "You have a " + g.len + "-minute gap today"),
+      body: L("Antara " + actName(g.after) + " (" + fmtTime(min2hm(g.from)) + ") dan " + actName(g.before) + " (" + fmtTime(min2hm(g.to)) + "). Celah setelah rutinitas tetap adalah tempat terbaik menempelkan kebiasaan baru.",
+              "Between " + actName(g.after) + " (" + fmtTime(min2hm(g.from)) + ") and " + actName(g.before) + " (" + fmtTime(min2hm(g.to)) + "). A gap right after a fixed routine is the best place to stack a new habit."),
+      acts: [{ label: L("Buat kebiasaan di sini", "Create a habit here"), act: "new-habit-gap", aid: g.after.id, time: min2hm(g.from) }],
+    });
+  }
+
+  // 8) anchor strength comparison (needs at least two anchored habits with history)
+  const anchored = S.habits.filter((h) => h.anchor && h.anchor.type === "after-activity" && h.anchor.value);
+  if (anchored.length >= 2) {
+    const rows = anchored.map((h) => ({ h, st: statsOf(h) })).filter((r) => r.st.due >= 5 && r.st.rate != null);
+    if (rows.length >= 2) {
+      rows.sort((a, b) => b.st.rate - a.st.rate);
+      const top = rows[0], bot = rows[rows.length - 1];
+      if (top.st.rate - bot.st.rate >= 0.3) {
+        const ta = findActivity(top.h.anchor.value);
+        if (ta) out.push({
+          kind: "info", score: 50, habit: bot.h.id,
+          title: L("Jangkar “" + actName(ta) + "” paling kuat untukmu", "“" + actName(ta) + "” is your strongest anchor"),
+          body: L("Kebiasaan di sana selesai " + Math.round(top.st.rate * 100) + "%, sedangkan “" + bot.h.name + "” hanya " + Math.round(bot.st.rate * 100) + "%. Coba pindahkan.",
+                  "Habits there complete " + Math.round(top.st.rate * 100) + "%, while “" + bot.h.name + "” sits at " + Math.round(bot.st.rate * 100) + "%. Try moving it."),
+          acts: [{ label: L("Pindahkan jangkar", "Move the anchor"), act: "anchor-to", id: bot.h.id, aid: ta.id }],
+        });
+      }
+    }
+  }
+
+  return out.sort((a, b) => b.score - a.score);
+}
+
+/** Activity whose anchored habits complete best; falls back to a fixed morning routine. */
+function strongestAnchorActivity() {
+  const scores = {};
+  for (const h of S.habits) {
+    const an = h.anchor || {};
+    if (an.type !== "after-activity" || !an.value) continue;
+    const st = statsOf(h);
+    if (st.due < 4 || st.rate == null) continue;
+    (scores[an.value] = scores[an.value] || []).push(st.rate);
+  }
+  const ids = Object.keys(scores);
+  if (ids.length) {
+    ids.sort((a, b) => avg(scores[b]) - avg(scores[a]));
+    const a = findActivity(ids[0]);
+    if (a && avg(scores[ids[0]]) >= 0.7) return a;
+  }
+  const list = actsFor(today()).filter((a) => a.isFixed && a.category !== "sleep");
+  return list.find((a) => a.category === "meal") || list[0] || null;
+}
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+/** Short, non-judgmental line for the top of the dashboard. */
+function greetingLine() {
+  const t = today(), m = nowMin();
+  const due = habitsDue(t), done = due.filter((h) => isDone(h.id, t)).length;
+  const name = S.user.name ? ", " + S.user.name : "";
+  if (due.length && done === due.length) return L("Semua kebiasaan hari ini selesai" + name + ". Nikmati sisanya.", "Every habit is done" + name + ". Enjoy the rest of the day.");
+  if (m < 660) return L("Selamat pagi" + name + ". Mulai dari yang paling kecil.", "Good morning" + name + ". Start with the smallest one.");
+  if (m < 900) return L("Setengah hari lagi" + name + ". Masih cukup waktu.", "Half the day left" + name + ". Still plenty of time.");
+  if (m < 1080) return L("Sore" + name + ". Satu kebiasaan lagi tetap dihitung.", "Afternoon" + name + ". One more habit still counts.");
+  return L("Malam" + name + ". Kalau ada yang terlewat, besok mulai lagi.", "Evening" + name + ". If something slipped, tomorrow resets.");
+}
+
+/* =========================================================================
+   Notifications — foreground scheduler with per-day dedupe and a hard cap
+   ========================================================================= */
+function notifSupported() { return typeof Notification !== "undefined"; }
+function notifGranted() { return notifSupported() && Notification.permission === "granted"; }
+
+async function askNotifPermission() {
+  if (!notifSupported()) { toast(L("Tidak didukung", "Not supported"), L("Browser ini tidak punya Notification API. Pengingat akan muncul di dalam aplikasi.", "This browser has no Notification API. Reminders will appear inside the app."), "warn"); return false; }
+  if (Notification.permission === "denied") { toast(L("Izin diblokir", "Permission blocked"), L("Aktifkan lagi lewat ikon gembok di address bar.", "Re-enable it from the lock icon in the address bar."), "bad"); return false; }
+  try {
+    const r = await Notification.requestPermission();
+    if (r === "granted") { toast(L("Pengingat aktif", "Reminders on"), L("Notifikasi akan muncul selama tab ini terbuka.", "Notifications will fire while this tab is open."), "ok"); render(); return true; }
+  } catch (e) { /* older callback-style API */ }
+  return false;
+}
+
+function inQuiet(minOfDay) {
+  const a = hm2min(S.prefs.quietStart), b = hm2min(S.prefs.quietEnd);
+  if (a == null || b == null || a === b) return false;
+  return a > b ? (minOfDay >= a || minOfDay < b) : (minOfDay >= a && minOfDay < b);
+}
+
+/** Everything that could fire today, as {key,min,title,body,view,ref}. */
+function reminderPlan(dateKey) {
+  const out = [];
+  for (const a of actsFor(dateKey)) {
+    if (!a.reminderEnabled) continue;
+    const off = clamp(a.reminderOffset ?? -10, -60, 0);
+    const m = hm2min(a.startTime) + off;
+    if (m < 0) continue;
+    out.push({
+      key: "a:" + a.id, min: m, view: "schedule", ref: a.id,
+      title: off === 0 ? L("Waktunya " + actName(a), "Time for " + actName(a))
+                       : L(Math.abs(off) + " menit lagi: " + actName(a), Math.abs(off) + " minutes to " + actName(a)),
+      body: fmtTime(a.startTime) + " · " + fmtDur(a.duration) + " · " + catName(a.category),
+    });
+  }
+  for (const h of S.habits) {
+    if (!h.reminderEnabled || !isDue(h, dateKey) || isDone(h.id, dateKey)) continue;
+    const t = habitTime(h, dateKey);
+    if (!t) continue;
+    const off = clamp(h.reminderOffset ?? -5, -60, 0);
+    const m = hm2min(t) + off;
+    if (m < 0) continue;
+    const st = streakOf(h);
+    out.push({
+      key: "h:" + h.id, min: m, view: "habits", ref: h.id,
+      title: L("Sebentar lagi: " + h.name, "Coming up: " + h.name),
+      body: (intentionSentence(h) || fmtTime(t)) + (st >= 3 ? L(" · Streak " + st + " hari", " · " + st + "-day streak") : ""),
+    });
+  }
+  if (S.prefs.dailyCheckin) {
+    const open = habitsDue(dateKey).filter((h) => !isDone(h.id, dateKey));
+    if (open.length) out.push({
+      key: "checkin", min: hm2min(S.prefs.checkinTime) ?? 1230, view: "today", ref: null,
+      title: L("Check-in singkat", "Quick check-in"),
+      body: open.length === 1
+        ? L("Sudah sempat " + open[0].name + "?", "Did you get to " + open[0].name + "?")
+        : L(open.length + " kebiasaan belum dicentang. Masih ada waktu.", open.length + " habits still open. There is still time."),
+    });
+  }
+  return out.sort((a, b) => a.min - b.min);
+}
+
+function dayBucket(dateKey) {
+  if (!S.notifSent[dateKey]) S.notifSent[dateKey] = { n: 0, keys: {} };
+  // keep storage tidy: only today and yesterday
+  const keep = [dateKey, dkey(addDays(new Date(), -1))];
+  for (const k of Object.keys(S.notifSent)) if (!keep.includes(k)) delete S.notifSent[k];
+  return S.notifSent[dateKey];
+}
+
+let missedQueue = [];
+function tick() {
+  if (!S || !S.onboarded) return;
+  const t = today(), m = nowMin();
+  const bucket = dayBucket(t);
+  const paused = S.prefs.pausedUntil && t <= S.prefs.pausedUntil;
+  let changed = false;
+
+  for (const r of reminderPlan(t)) {
+    if (bucket.keys[r.key]) continue;
+    const snoozed = S.snooze[t + "|" + r.key];
+    const fireAt = snoozed != null ? snoozed : r.min;
+    if (m < fireAt) continue;
+
+    if (m > fireAt + 45) {                       // too stale to interrupt with
+      bucket.keys[r.key] = 1; changed = true;
+      logNotif(r, "missed"); missedQueue.push(r); continue;
+    }
+    if (!S.prefs.notifEnabled || paused) { bucket.keys[r.key] = 1; changed = true; logNotif(r, "off"); continue; }
+    const isPrayer = r.key.startsWith("a:pr_");
+    if (!isPrayer && inQuiet(m)) { bucket.keys[r.key] = 1; changed = true; logNotif(r, "quiet"); continue; }
+    if (!isPrayer && bucket.n >= (S.prefs.maxPerDay || 10)) { bucket.keys[r.key] = 1; changed = true; logNotif(r, "capped"); continue; }
+
+    fire(r); bucket.keys[r.key] = 1; bucket.n++; changed = true;
+    logNotif(r, "sent");
+    delete S.snooze[t + "|" + r.key];
+  }
+  if (changed) { save(); if (VIEW === "today") render(); updateBell(); }
+  if (missedQueue.length) { updateBell(); missedQueue = []; }
+}
+
+function logNotif(r, status) {
+  S.notifLog.unshift({ ts: Date.now(), title: r.title, body: r.body, status, key: r.key, view: r.view, ref: r.ref });
+  if (S.notifLog.length > 60) S.notifLog.length = 60;
+}
+
+function fire(r) {
+  if (document.hidden && notifGranted()) {
+    try {
+      const n = new Notification(r.title, { body: r.body, tag: r.key, requireInteraction: false, silent: !S.prefs.sound });
+      n.onclick = () => { window.focus(); go(r.view); n.close(); };
+    } catch (e) { toast(r.title, r.body, "info", r); }
+  } else {
+    toast(r.title, r.body, "info", r);
+  }
+  if (S.prefs.sound) beep();
+  if (S.prefs.vibrate && navigator.vibrate) { try { navigator.vibrate([18, 60, 18]); } catch (e) {} }
+}
+
+let audioCtx = null;
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = 660;
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.09, audioCtx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.36);
+  } catch (e) {}
+}
+
+function snooze(key, mins) {
+  const t = today();
+  S.snooze[t + "|" + key] = nowMin() + mins;
+  const b = dayBucket(t); delete b.keys[key];
+  save();
+  toast(L("Ditunda", "Snoozed"), L("Diingatkan lagi " + mins + " menit lagi.", "You will be reminded in " + mins + " minutes."), "ok");
+}
+
+/* =========================================================================
+   Toasts
+   ========================================================================= */
+function toast(title, body, kind, reminder) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.style.borderLeftColor = kind === "bad" ? "var(--miss)" : kind === "warn" ? "var(--warn)" : kind === "ok" ? "var(--done)" : "var(--info)";
+  el.innerHTML =
+    '<div class="grow"><b>' + esc(title) + "</b>" + (body ? "<p>" + esc(body) + "</p>" : "") +
+    (reminder ? '<div class="row" style="gap:6px;margin-top:7px">' +
+      '<button class="btn sm ghost" data-act="snooze" data-k="' + esc(reminder.key) + '" data-m="10">' + L("Tunda 10m", "Snooze 10m") + "</button>" +
+      '<button class="btn sm ghost" data-act="goto-toast" data-v="' + esc(reminder.view) + '">' + L("Buka", "Open") + "</button></div>" : "") +
+    '</div><button class="x" data-act="close-toast" aria-label="' + L("Tutup", "Close") + '">×</button>';
+  $("#toasts").appendChild(el);
+  const life = reminder ? 14000 : 4200;
+  setTimeout(() => { el.style.transition = "opacity .3s, transform .3s"; el.style.opacity = "0"; el.style.transform = "translateY(6px)"; setTimeout(() => el.remove(), 320); }, life);
+}
+
+/* =========================================================================
+   Render shell
+   ========================================================================= */
+const NAV_LABELS = {
+  today: () => L("Hari Ini", "Today"), schedule: () => L("Jadwal", "Schedule"),
+  habits: () => L("Kebiasaan", "Habits"), stats: () => L("Analitik", "Insights"),
+  settings: () => L("Pengaturan", "Settings"), bell: () => L("Pengingat", "Reminders"),
+};
+function go(v) { VIEW = v; render(); $("#view").focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" }); }
+
+/** Resolve the theme actually shown: "system" follows the phone's setting. */
+function prefersDark() {
+  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function effectiveTheme() {
+  const t = S.prefs.theme;
+  if (t === "dark" || t === "light") return t;
+  return prefersDark() ? "dark" : "light";
+}
+function applyPrefs() {
+  LANG = "id";
+  document.documentElement.lang = LANG;
+  document.documentElement.dataset.theme = effectiveTheme();
+  document.documentElement.dataset.fs = S.prefs.fontSize;
+  $("#themeBtn").textContent = effectiveTheme() === "dark" ? "☀" : "☾";
+  $("#railSub").textContent = L("Kebiasaan & Jadwal", "Habits & Schedule");
+  $$("[data-nav]").forEach((el) => { const f = NAV_LABELS[el.dataset.nav]; if (f) el.textContent = f(); });
+}
+function updateBell() {
+  const t = today();
+  const unseen = S.notifLog.filter((n) => n.status === "missed" && Date.now() - n.ts < 6 * 3600e3).length;
+  $$('[data-act="bell"]').forEach((b) => {
+    const has = b.querySelector(".dot");
+    if (unseen && !has && b.classList.contains("iconbtn")) b.insertAdjacentHTML("beforeend", '<span class="dot"></span>');
+    if (!unseen && has) has.remove();
+  });
+}
+
+function render() {
+  if (!S.onboarded) { renderOnboard(); return; }
+  applyPrefs();
+  $$("[data-act='nav']").forEach((b) => b.setAttribute("aria-current", b.dataset.v === VIEW ? "page" : "false"));
+  const now = new Date();
+  $("#tbTitle").textContent = NAV_LABELS[VIEW] ? NAV_LABELS[VIEW]() : "Ritma";
+  $("#tbSub").textContent = fmtDateLong(now) + " · " + fmtTime(min2hm(nowMin()));
+  const v = $("#view");
+  if (VIEW === "today") v.innerHTML = viewToday();
+  else if (VIEW === "schedule") v.innerHTML = viewSchedule();
+  else if (VIEW === "habits") v.innerHTML = viewHabits();
+  else if (VIEW === "stats") v.innerHTML = viewStats();
+  else if (VIEW === "settings") v.innerHTML = viewSettings();
+  updateBell();
+}
+
+/* ---------- shared fragments ---------- */
+function tickBtn(checked, act, id, extra) {
+  return '<button class="tick" role="checkbox" aria-checked="' + (checked ? "true" : "false") +
+    '" data-act="' + act + '" data-id="' + esc(id) + '"' + (extra || "") + ' aria-label="' + L("Tandai selesai", "Mark done") + '">✓</button>';
+}
+function progressBar(frac) { return '<div class="bar"><i style="width:' + Math.round(clamp(frac, 0, 1) * 100) + '%"></i></div>'; }
+function emptyBox(icon, title, body, btn) {
+  return '<div class="empty"><span class="ic">' + icon + "</span><b>" + esc(title) + "</b>" +
+    (body ? '<p class="sm" style="margin-top:4px;max-width:34ch;margin-inline:auto">' + esc(body) + "</p>" : "") +
+    (btn ? '<div style="margin-top:12px">' + btn + "</div>" : "") + "</div>";
+}
+function streakChip(h) {
+  const st = streakOf(h);
+  const unit = (h.frequency && h.frequency.type === "count") ? L(" mgg", "w") : L(" hr", "d");
+  if (!st) return '<span class="chip line">' + L("Mulai lagi", "Fresh start") + "</span>";
+  return '<span class="chip ok">🔥 ' + st + unit + "</span>";
+}
+
+/* =========================================================================
+   View: Today
+   ========================================================================= */
+function viewToday() {
+  const t = today();
+  const acts = actsFor(t);
+  const due = habitsDue(t);
+  const doneH = due.filter((h) => isDone(h.id, t));
+  const adh = adherence(t);
+  const m = nowMin();
+  const awake = acts.filter((a) => a.category !== "sleep");
+  const current = awake.find((a) => hm2min(a.startTime) <= m && actEnd(a) > m);
+  const next = awake.find((a) => hm2min(a.startTime) > m);
+  const cards = coachCards();
+
+  let h = '<div class="cols3">';
+  h += "<div>";
+
+  /* hero */
+  h += '<div class="card" style="background:var(--accent-soft);border-color:transparent">';
+  h += '<p class="sm" style="color:var(--accent-ink)">' + esc(greetingLine()) + "</p>";
+  h += '<div class="spread" style="margin-top:12px;align-items:flex-end">';
+  h += '<div><div class="streak-big"><b>' + doneH.length + '</b><span class="muted">/ ' + due.length + "</span></div>" +
+       '<span class="xs muted">' + L("kebiasaan hari ini", "habits today") + "</span></div>";
+  h += "<div style=\"text-align:right\"><b class='mono' style='font-size:1.35rem'>" + (adh.rate == null ? "—" : Math.round(adh.rate * 100) + "%") + "</b>" +
+       '<span class="xs muted" style="display:block">' + L("jadwal diikuti", "schedule followed") + "</span></div>";
+  h += "</div>";
+  h += '<div style="margin-top:10px">' + progressBar(due.length ? doneH.length / due.length : 0) + "</div>";
+  h += "</div>";
+
+  /* now / next */
+  h += '<div class="sec-title"><h2>' + L("Sedang & Berikutnya", "Now & next") + "</h2></div>";
+  if (!current && !next) {
+    h += '<div class="card">' + emptyBox("🌙", L("Tidak ada agenda tersisa", "Nothing left today"), L("Jadwal hari ini sudah habis. Waktunya istirahat.", "Today's schedule is finished. Time to rest.")) + "</div>";
+  } else {
+    if (current) {
+      const left = actEnd(current) - m, prog = 1 - left / current.duration;
+      h += '<div class="card" style="border-color:var(--accent)">';
+      h += '<div class="row"><span style="font-size:1.4rem">' + catIcon(current.category) + "</span>";
+      h += '<div class="grow"><span class="chip ok">' + L("Sekarang", "Now") + '</span> <b style="display:block;margin-top:4px">' + esc(actName(current)) + "</b>" +
+           '<span class="xs muted">' + fmtTime(current.startTime) + "–" + fmtTime(min2hm(actEnd(current))) + " · " + L("sisa ", "") + fmtDur(left) + L("", " left") + "</span></div>";
+      h += tickBtn(actDone(current.id, t), "toggle-act", current.id);
+      h += "</div>";
+      h += '<div style="margin-top:10px">' + progressBar(prog) + "</div>";
+      h += "</div>";
+    }
+    if (next) {
+      const inMin = hm2min(next.startTime) - m;
+      h += '<div class="card"><div class="row"><span style="font-size:1.25rem">' + catIcon(next.category) + "</span>" +
+        '<div class="grow"><span class="chip">' + L("Berikutnya", "Next") + '</span> <b style="display:block;margin-top:4px">' + esc(actName(next)) + "</b>" +
+        '<span class="xs muted">' + fmtTime(next.startTime) + " · " + L(inMin + " menit lagi", "in " + inMin + " min") + "</span></div>" +
+        tickBtn(actDone(next.id, t), "toggle-act", next.id) + "</div></div>";
+    }
+  }
+
+  /* habits today */
+  h += '<div class="sec-title"><h2>' + L("Kebiasaan Hari Ini", "Habits today") + '</h2><button class="btn quiet sm" data-act="new-habit">+ ' + L("Tambah", "Add") + "</button></div>";
+  h += '<div class="card">';
+  if (!due.length) {
+    h += emptyBox("🌱", L("Belum ada kebiasaan untuk hari ini", "No habits scheduled today"),
+      L("Mulai dari satu kebiasaan kecil. Satu yang bertahan lebih berharga dari lima yang gugur.", "Start with one small habit. One that lasts beats five that collapse."),
+      '<button class="btn" data-act="new-habit">' + L("Buat kebiasaan", "Create a habit") + "</button>");
+  } else {
+    const sorted = due.slice().sort((a, b) => {
+      const da = isDone(a.id, t), db = isDone(b.id, t);
+      if (da !== db) return da ? 1 : -1;
+      return (hm2min(habitTime(a, t) || "23:59") - hm2min(habitTime(b, t) || "23:59"));
+    });
+    for (const hb of sorted) {
+      const done = isDone(hb.id, t);
+      const ht = habitTime(hb, t);
+      const e = entry(hb.id, t);
+      h += '<div class="item">' + tickBtn(done, "check-habit", hb.id);
+      h += '<div class="grow"><div class="spread"><b class="' + (done ? "done-txt" : "") + '" style="font-size:.94rem">' + hcatIcon(hb.category) + " " + esc(hb.name) + "</b>" + streakChip(hb) + "</div>";
+      const sub = [];
+      if (ht) sub.push(fmtTime(ht));
+      if (anchorText(hb)) sub.push(anchorText(hb));
+      if (done && e && e.at) sub.push(L("selesai " + fmtTime(e.at), "done at " + fmtTime(e.at)));
+      h += '<span class="xs muted" style="display:block;margin-top:2px">' + esc(sub.join(" · ")) + "</span>";
+      if (done && e && e.difficulty) h += '<span class="xs faint">' + L("Kesulitan ", "Difficulty ") + e.difficulty + "/5" + (e.note ? " · " + esc(e.note) : "") + "</span>";
+      if (!done && hb.tiny) h += '<span class="xs" style="display:block;color:var(--accent-ink);margin-top:3px">' + L("Versi mini: ", "Tiny version: ") + esc(hb.tiny) + "</span>";
+      h += "</div></div>";
+    }
+  }
+  h += "</div>";
+
+  /* coaching */
+  if (cards.length) {
+    h += '<div class="sec-title"><h2>' + L("Dari Pelatihmu", "From your coach") + "</h2></div>";
+    h += '<div class="stack">';
+    for (const c of cards.slice(0, 3)) h += coachHtml(c);
+    h += "</div>";
+  }
+  h += "</div>";
+
+  /* right column: today's timeline */
+  h += '<div><div class="sec-title"><h2>' + L("Alur Hari Ini", "Today's flow") + '</h2><button class="btn quiet sm" data-act="nav" data-v="schedule">' + L("Kelola", "Manage") + "</button></div>";
+  h += '<div class="card" style="padding:12px 10px">' + timelineHtml(acts, t, true) + "</div></div>";
+
+  h += "</div>";
+  return h;
+}
+
+function coachHtml(c) {
+  let h = '<div class="coach ' + (c.kind === "good" ? "good" : c.kind === "warn" ? "warn" : "") + '"><b>' + esc(c.title) + "</b><p>" + esc(c.body) + "</p>";
+  if (c.acts && c.acts.length) {
+    h += '<div class="acts">';
+    for (const a of c.acts) h += '<button class="btn sm ghost" data-act="' + esc(a.act) + '" data-id="' + esc(a.id || "") + '" data-aid="' + esc(a.aid || "") + '" data-ms="' + esc(a.ms || "") + '" data-time="' + esc(a.time || "") + '">' + esc(a.label) + "</button>";
+    h += "</div>";
+  }
+  return h + "</div>";
+}
+
+/** Vertical timeline with a "now" marker and free-slot gaps. */
+function timelineHtml(list, dateKey, compact) {
+  if (!list.length) return emptyBox("🕘", L("Jadwal masih kosong", "No schedule yet"), L("Tambahkan kegiatan pertamamu.", "Add your first activity."),
+    '<button class="btn" data-act="new-act">' + L("Tambah kegiatan", "Add activity") + "</button>");
+  const isToday = dateKey === today();
+  const m = nowMin();
+  let h = '<div class="tl">';
+  let placedNow = false;
+  const gaps = S.prefs.showEmpty ? gapsIn(list, 20) : [];
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    const st = hm2min(a.startTime), en = actEnd(a);
+    if (isToday && !placedNow && m < st) {
+      h += '<div class="nowline"><b>' + fmtTime(min2hm(m)) + "</b><i></i></div>"; placedNow = true;
+    }
+    const isNow = isToday && st <= m && en > m;
+    const past = isToday && en <= m;
+    const done = actDone(a.id, dateKey);
+    h += '<div class="tl-row"><div class="tl-time mono">' + fmtTime(a.startTime) + '</div><div class="tl-body">';
+    h += '<span class="tl-dot" style="--cc:' + catColor(a.category) + '"></span>';
+    h += '<div class="tl-card' + (isNow ? " now" : "") + (past && !done ? " past" : "") + '" style="--cc:' + catColor(a.category) + '">';
+    h += '<span class="ic">' + catIcon(a.category) + "</span>";
+    h += '<div class="grow"><div class="spread"><b class="' + (done ? "done-txt" : "") + '" style="font-size:.88rem">' + esc(actName(a)) + "</b></div>";
+    const bits = [fmtDur(a.duration)];
+    if (a.auto) bits.push("otomatis");
+    if (!a.isFixed) bits.push(L("fleksibel", "flexible"));
+    if (a.priority === "high") bits.push(L("prioritas", "priority"));
+    if (a.location) bits.push(a.location);
+    if (a.reminderEnabled) bits.push("🔔 " + Math.abs(a.reminderOffset ?? -10) + L(" mnt", "m"));
+    h += '<span class="xs muted">' + esc(bits.join(" · ")) + "</span>";
+    h += "</div>";
+    h += tickBtn(done, "toggle-act", a.id);
+    if (!compact && !a.auto) h += '<button class="btn quiet sm" data-act="edit-act" data-id="' + esc(a.id) + '" aria-label="' + L("Ubah", "Edit") + '">✎</button>';
+    h += "</div>";
+    const g = gaps.find((x) => x.after.id === a.id);
+    if (g) h += '<div class="gap"><span>' + L("Kosong " + g.len + " menit", g.len + " min free") + " · " + fmtTime(min2hm(g.from)) + "–" + fmtTime(min2hm(g.to)) +
+      '</span><button class="btn quiet sm" data-act="new-habit-gap" data-aid="' + esc(a.id) + '" data-time="' + min2hm(g.from) + '">+ ' + L("Isi", "Fill") + "</button></div>";
+    h += "</div></div>";
+  }
+  if (isToday && !placedNow) h += '<div class="nowline"><b>' + fmtTime(min2hm(m)) + "</b><i></i></div>";
+  return h + "</div>";
+}
+
+/* =========================================================================
+   View: Schedule
+   ========================================================================= */
+function viewSchedule() {
+  if (!S.schedules.length) {
+    return '<div class="card">' + emptyBox("🕘", L("Belum ada jadwal", "No schedules yet"), L("Buat variasi jadwal pertamamu.", "Create your first schedule variant."),
+      '<button class="btn" data-act="new-sched">' + L("Buat jadwal", "Create schedule") + "</button>") + "</div>";
+  }
+  const t = today();
+  const activeToday = scheduleForDate(t);
+  const sch = S.schedules.find((s) => s.id === SCHED_TAB) || activeToday || S.schedules[0];
+  SCHED_TAB = sch.id;
+  const list = withPrayers(sch.activities, t);
+  const conflicts = conflictsIn(sch);
+  const viewingToday = sch.id === (activeToday && activeToday.id);
+
+  let h = "";
+  /* variant tabs */
+  h += '<div class="row wrap" style="margin-bottom:12px">';
+  h += '<div class="segs grow">';
+  for (const s of S.schedules) {
+    h += '<button data-act="sched-tab" data-id="' + esc(s.id) + '" aria-pressed="' + (s.id === sch.id ? "true" : "false") + '">' + esc(s.name) +
+      (s.id === (activeToday && activeToday.id) ? " ·" : "") + "</button>";
+  }
+  h += '<button data-act="new-sched" title="' + L("Tambah variasi", "Add variant") + '">+</button>';
+  h += "</div></div>";
+
+  /* meta */
+  const total = list.filter((a) => a.category !== "sleep").reduce((n, a) => n + a.duration, 0);
+  const byCat = {};
+  for (const a of list) byCat[a.category] = (byCat[a.category] || 0) + a.duration;
+  const cats = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
+
+  h += '<div class="card"><div class="spread"><div><b>' + esc(sch.name) + "</b>" +
+    '<span class="xs muted" style="display:block">' + (sch.dayFilter || []).map(dowShort).join(", ") + " · " + list.length + L(" kegiatan · ", " activities · ") + fmtDur(total) + L(" terisi", " allocated") + "</span></div>" +
+    '<div class="row" style="gap:6px"><button class="btn sm ghost" data-act="edit-sched" data-id="' + esc(sch.id) + '">' + L("Atur", "Setup") + "</button>" +
+    '<button class="btn sm" data-act="new-act">+ ' + L("Kegiatan", "Activity") + "</button></div></div>";
+  h += '<div style="margin-top:12px" class="alloc">';
+  for (const c of cats) h += '<i style="width:' + (byCat[c] / 1440 * 100) + "%;background:" + catColor(c) + '" title="' + esc(catName(c)) + '"></i>';
+  h += "</div><div class='dotleg'>";
+  for (const c of cats.slice(0, 7)) h += "<span><em style='background:" + catColor(c) + "'></em>" + esc(catName(c)) + " " + fmtDur(byCat[c]) + "</span>";
+  h += "</div></div>";
+
+  if (conflicts.length) {
+    h += '<div class="card" style="border-color:var(--miss);background:var(--miss-soft);margin-top:12px"><b style="font-size:.9rem;color:var(--miss)">⚠ ' +
+      L(conflicts.length + " jadwal bertabrakan", conflicts.length + " overlapping activities") + "</b>";
+    for (const [a, b] of conflicts) h += '<p class="xs" style="margin-top:5px">' + esc(actName(a)) + " (" + L("berakhir ", "ends ") + fmtTime(min2hm(actEnd(a))) + ") " +
+      L("menabrak", "overlaps") + " " + esc(actName(b)) + " (" + fmtTime(b.startTime) + ")</p>";
+    h += "</div>";
+  }
+
+  h += '<div class="sec-title"><h2>' + (viewingToday ? L("Hari ini", "Today") : L("Pratinjau", "Preview")) + "</h2>";
+  h += '<div class="segs tight"><button data-act="sched-mode" data-m="timeline" aria-pressed="' + (SCHED_MODE === "timeline") + '">' + L("Linimasa", "Timeline") + "</button>" +
+    '<button data-act="sched-mode" data-m="cards" aria-pressed="' + (SCHED_MODE === "cards") + '">' + L("Kartu", "Cards") + "</button></div></div>";
+
+  h += '<div class="card" style="padding:12px 10px">';
+  h += SCHED_MODE === "timeline" ? timelineHtml(list, viewingToday ? t : "preview", false) : cardsHtml(list, viewingToday ? t : "preview");
+  h += "</div>";
+  return h;
+}
+
+function cardsHtml(list, dateKey) {
+  if (!list.length) return emptyBox("🕘", L("Belum ada kegiatan", "No activities"), null, '<button class="btn" data-act="new-act">' + L("Tambah kegiatan", "Add activity") + "</button>");
+  let h = '<div style="display:grid;gap:9px">';
+  for (const a of list) {
+    const done = dateKey !== "preview" && actDone(a.id, dateKey);
+    h += '<div class="tl-card" style="--cc:' + catColor(a.category) + '">';
+    h += '<span class="ic">' + catIcon(a.category) + "</span><div class='grow'>";
+    h += '<b class="' + (done ? "done-txt" : "") + '" style="font-size:.9rem">' + esc(actName(a)) + "</b>";
+    h += '<span class="xs muted" style="display:block">' + fmtTime(a.startTime) + "–" + fmtTime(min2hm(actEnd(a))) + " · " + esc(catName(a.category)) +
+      " · " + (a.isFixed ? L("tetap", "fixed") : L("fleksibel", "flexible")) + (a.priority === "high" ? L(" · prioritas", " · priority") : "") + "</span>";
+    h += "</div>";
+    if (dateKey !== "preview") h += tickBtn(done, "toggle-act", a.id);
+    h += (a.auto ? "" : '<button class="btn quiet sm" data-act="edit-act" data-id="' + esc(a.id) + '">✎</button>') + "</div>";
+  }
+  return h + "</div>";
+}
+
+/* =========================================================================
+   View: Habits
+   ========================================================================= */
+function viewHabits() {
+  const t = today();
+  const active = S.habits.filter((h) => h.status === "active");
+  const paused = S.habits.filter((h) => h.status !== "active");
+  let h = '<div class="row" style="margin-bottom:12px"><div class="grow"><b>' + active.length + L(" kebiasaan aktif", " active habits") + "</b>" +
+    '<span class="xs muted" style="display:block">' + L("Target pembentukan: 66 hari (median, Lally dkk., 2010)", "Formation target: 66 days (Lally et al., 2010)") + "</span></div>" +
+    '<button class="btn sm" data-act="new-habit">+ ' + L("Kebiasaan", "Habit") + "</button></div>";
+
+  if (!active.length && !paused.length) {
+    return h + '<div class="card">' + emptyBox("🌱", L("Belum ada kebiasaan", "No habits yet"),
+      L("Kebiasaan tumbuh dari perilaku yang begitu kecil sampai tidak masuk akal untuk dilewatkan.", "Habits grow from behaviours so small it makes no sense to skip them."),
+      '<button class="btn" data-act="new-habit">' + L("Buat kebiasaan pertama", "Create your first habit") + "</button>") + "</div>";
+  }
+
+  h += '<div class="stack">';
+  for (const hb of active) h += habitCard(hb, t);
+  if (paused.length) {
+    h += '<div class="sec-title"><h2>' + L("Dijeda / Selesai", "Paused / archived") + "</h2></div>";
+    for (const hb of paused) h += habitCard(hb, t);
+  }
+  h += "</div>";
+  return h;
+}
+
+function habitCard(hb, t) {
+  const st = statsOf(hb);
+  const due = isDue(hb, t), done = isDone(hb.id, t);
+  const isCount = hb.frequency && hb.frequency.type === "count";
+  const unit = isCount ? L("minggu", "weeks") : L("hari", "days");
+
+  let h = '<div class="card">';
+  h += '<div class="row" style="align-items:flex-start">';
+  h += due ? tickBtn(done, "check-habit", hb.id) : '<span style="width:30px;flex:none;text-align:center;line-height:30px">' + hcatIcon(hb.category) + "</span>";
+  h += '<div class="grow"><div class="spread"><b class="' + (done ? "done-txt" : "") + '">' + esc(hb.name) + "</b>" +
+    '<button class="btn quiet sm" data-act="edit-habit" data-id="' + esc(hb.id) + '">✎</button></div>';
+  h += '<span class="xs muted" style="display:block">' + hcatIcon(hb.category) + " " + esc(hcatName(hb.category)) + " · " + esc(freqLabel(hb)) +
+    (hb.reminderEnabled ? " · 🔔 " + fmtTime(habitTime(hb, t) || hb.reminderTime || "") : "") + "</span>";
+  if (intentionSentence(hb)) h += '<p class="xs" style="margin-top:5px;color:var(--accent-ink);font-style:italic">“' + esc(intentionSentence(hb)) + "”</p>";
+  else h += '<p class="xs faint" style="margin-top:5px">' + L("Belum punya jangkar. Kebiasaan tanpa pemicu mudah hilang.", "No anchor yet — a habit without a prompt fades fast.") + "</p>";
+  h += "</div></div>";
+
+  /* streak + progress */
+  h += '<div class="row" style="margin-top:12px;gap:14px;align-items:flex-end">';
+  h += '<div><div class="streak-big"><b>' + st.streak + '</b><span class="sm muted">' + esc(unit) + "</span></div>" +
+    '<span class="xs muted">' + L("berturut-turut", "current streak") + (st.best > st.streak ? L(" · terbaik " + st.best, " · best " + st.best) : "") + "</span></div>";
+  h += '<div class="grow" style="text-align:right"><b class="mono">' + st.totalDone + " / " + (hb.targetDays || 66) + "</b>" +
+    '<span class="xs muted" style="display:block">' + L("menuju kebiasaan otomatis", "toward automatic") + "</span></div>";
+  h += "</div>";
+  h += '<div style="margin-top:7px">' + progressBar(st.progress) + "</div>";
+
+  /* last 28 due days strip */
+  const strip = [];
+  let d = addDays(new Date(), -27);
+  for (let i = 0; i < 28; i++) {
+    const k = dkey(d);
+    if (k >= hb.startDate && dayCounts(hb, k)) strip.push({ k, s: isDone(hb.id, k) ? 1 : (k < t ? 0 : -1) });
+    d = addDays(d, 1);
+  }
+  if (strip.length) {
+    h += '<div class="row" style="margin-top:12px;gap:8px"><div class="strip">';
+    for (const s of strip) h += '<i data-s="' + (s.s < 0 ? "" : s.s) + '" title="' + fmtDateShort(s.k) + '"></i>';
+    h += '</div><span class="xs faint">' + L("28 hari", "28d") + "</span></div>";
+  }
+
+  /* stat row */
+  h += '<div class="row wrap" style="margin-top:11px;gap:6px">';
+  if (st.rate != null) h += '<span class="chip ' + (st.rate >= 0.8 ? "ok" : st.rate >= 0.5 ? "warn" : "bad") + '">' + Math.round(st.rate * 100) + "% " + L("konsisten", "consistent") + "</span>";
+  if (st.avgDiff != null) h += '<span class="chip line">' + L("Berat ", "Effort ") + st.avgDiff.toFixed(1) + "/5</span>";
+  if (hb.status !== "active") h += '<span class="chip warn">' + L("Dijeda", "Paused") + "</span>";
+  if (!due && hb.status === "active") h += '<span class="chip line">' + L("Bukan hari ini", "Not today") + "</span>";
+  h += "</div>";
+
+  if (hb.motivation) h += '<p class="xs muted" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><b>' + L("Kenapa: ", "Why: ") + "</b>" + esc(hb.motivation) + "</p>";
+  return h + "</div>";
+}
+
+/* =========================================================================
+   View: Insights
+   ========================================================================= */
+function viewStats() {
+  const t = today();
+  const habits = S.habits.filter((h) => h.status === "active");
+  if (!habits.length) return '<div class="card">' + emptyBox("📈", L("Belum ada data", "No data yet"), L("Analitik muncul setelah kamu mulai mencatat kebiasaan.", "Insights appear once you start logging habits.")) + "</div>";
+
+  /* headline numbers */
+  const ws = weekStartOf(new Date());
+  let wDue = 0, wDone = 0, allDone = 0;
+  for (let i = 0; i < 7; i++) {
+    const k = dkey(addDays(ws, i)); if (k > t) break;
+    for (const h of habits) { if (dayCounts(h, k)) { if (k < t || isDone(h.id, k)) wDue++; if (isDone(h.id, k)) wDone++; } }
+  }
+  for (const k of Object.keys(S.habitLog)) if (S.habitLog[k].done) allDone++;
+  const bestStreak = habits.reduce((m, h) => Math.max(m, streakOf(h)), 0);
+  const todayDue = habitsDue(t), todayDone = todayDue.filter((h) => isDone(h.id, t)).length;
+
+  let h = '<div class="stats">';
+  h += '<div class="stat"><b>' + todayDone + "/" + todayDue.length + '</b><span>' + L("Hari ini", "Today") + "</span></div>";
+  h += '<div class="stat"><b>' + (wDue ? Math.round(wDone / wDue * 100) + "%" : "—") + '</b><span>' + L("Minggu ini", "This week") + "</span></div>";
+  h += '<div class="stat"><b>' + bestStreak + '</b><span>' + L("Streak terpanjang", "Longest streak") + "</span></div>";
+  h += '<div class="stat"><b>' + allDone + '</b><span>' + L("Total tercentang", "Total completions") + "</span></div>";
+  h += "</div>";
+
+  /* 12-week heatmap of overall completion */
+  h += '<div class="sec-title"><h2>' + L("12 Minggu Terakhir", "Last 12 weeks") + "</h2></div>";
+  h += '<div class="card"><div class="hm">';
+  const startWs = addDays(weekStartOf(new Date()), -7 * 11);
+  for (let w = 0; w < 12; w++) {
+    h += '<div class="hm-col">';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(startWs, w * 7 + i), k = dkey(d);
+      if (k > t) { h += '<span class="hm-cell" data-l="none"></span>'; continue; }
+      let due = 0, done = 0;
+      for (const hb of habits) { if (k < hb.startDate) continue; if (dayCounts(hb, k)) { due++; if (isDone(hb.id, k)) done++; } }
+      let lvl;
+      if (!due) lvl = "none";
+      else if (!done) lvl = "miss";
+      else lvl = String(clamp(Math.ceil(done / due * 4), 1, 4));
+      h += '<span class="hm-cell" data-l="' + lvl + '"' + (k === t ? ' data-today="1"' : "") + ' title="' + fmtDateShort(k) + " · " + done + "/" + due + '"></span>';
+    }
+    h += "</div>";
+  }
+  h += "</div>";
+  h += '<div class="legend" style="margin-top:9px"><span>' + L("sedikit", "less") + '</span><span class="hm-cell" data-l="1"></span><span class="hm-cell" data-l="2"></span><span class="hm-cell" data-l="3"></span><span class="hm-cell" data-l="4"></span><span>' + L("banyak", "more") + "</span>" +
+    '<span style="margin-left:10px" class="hm-cell" data-l="miss"></span><span>' + L("terlewat", "missed") + "</span></div></div>";
+
+  /* weekly trend */
+  h += '<div class="sec-title"><h2>' + L("Tren 8 Minggu", "8-week trend") + "</h2></div>";
+  h += '<div class="card"><div class="wbars">';
+  const weeks = [];
+  for (let w = 7; w >= 0; w--) {
+    const s = addDays(weekStartOf(new Date()), -7 * w);
+    let due = 0, done = 0;
+    for (let i = 0; i < 7; i++) {
+      const k = dkey(addDays(s, i)); if (k > t) break;
+      for (const hb of habits) { if (k < hb.startDate) continue; if (dayCounts(hb, k)) { if (k < t || isDone(hb.id, k)) due++; if (isDone(hb.id, k)) done++; } }
+    }
+    weeks.push({ s, rate: due ? done / due : 0, due, done });
+  }
+  for (const w of weeks) {
+    h += '<div class="wb"><div class="col"><i style="height:' + Math.round(w.rate * 100) + '%" title="' + w.done + "/" + w.due + '"></i></div><small>' + (w.s.getDate()) + "/" + (w.s.getMonth() + 1) + "</small></div>";
+  }
+  h += "</div>";
+  const last = weeks[weeks.length - 1], prev = weeks[weeks.length - 2];
+  if (prev && prev.due >= 3 && last.due >= 3) {
+    const d = Math.round((last.rate - prev.rate) * 100);
+    h += '<p class="sm muted" style="margin-top:10px">' + (d > 4 ? L("Naik " + d + " poin dari minggu lalu.", "Up " + d + " points from last week.")
+      : d < -4 ? L("Turun " + Math.abs(d) + " poin dari minggu lalu. Minggu yang berat itu wajar.", "Down " + Math.abs(d) + " points from last week. Rough weeks happen.")
+      : L("Stabil dibanding minggu lalu.", "Steady versus last week.")) + "</p>";
+  }
+  h += "</div>";
+
+  /* per-habit table */
+  h += '<div class="sec-title"><h2>' + L("Per Kebiasaan", "Per habit") + "</h2></div>";
+  h += '<div class="card">';
+  const rows = habits.map((hb) => ({ hb, st: statsOf(hb) })).sort((a, b) => (b.st.rate || 0) - (a.st.rate || 0));
+  rows.forEach((r, i) => {
+    h += '<div class="item"><div class="grow"><div class="spread"><b style="font-size:.9rem">' + hcatIcon(r.hb.category) + " " + esc(r.hb.name) + "</b>" +
+      '<span class="chip ' + (r.st.rate == null ? "" : r.st.rate >= 0.8 ? "ok" : r.st.rate >= 0.5 ? "warn" : "bad") + '">' + (r.st.rate == null ? "—" : Math.round(r.st.rate * 100) + "%") + "</span></div>";
+    h += '<div style="margin-top:6px">' + progressBar(r.st.rate || 0) + "</div>";
+    h += '<span class="xs muted" style="display:block;margin-top:4px">' + L("Streak ", "Streak ") + r.st.streak + L(" · terbaik ", " · best ") + r.st.best + L(" · selesai ", " · done ") + r.st.done + "/" + r.st.due +
+      (r.st.avgDiff != null ? L(" · berat ", " · effort ") + r.st.avgDiff.toFixed(1) + "/5" : "") + "</span></div></div>";
+  });
+  if (rows.length > 1) {
+    const top = rows[0], bot = rows[rows.length - 1];
+    if (top.st.due >= 5 && bot.st.due >= 5 && top.st.rate - bot.st.rate > 0.25)
+      h += '<p class="sm muted" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">' +
+        L("Terkuat: " + top.hb.name + ". Paling goyah: " + bot.hb.name + " — kandidat untuk dikecilkan atau dipindah jangkarnya.",
+          "Strongest: " + top.hb.name + ". Shakiest: " + bot.hb.name + " — a candidate to shrink or re-anchor.") + "</p>";
+  }
+  h += "</div>";
+
+  /* behavioural patterns */
+  h += '<div class="sec-title"><h2>' + L("Pola Perilaku", "Behavioural patterns") + "</h2></div>";
+  h += '<div class="card">' + patternsHtml(habits) + "</div>";
+
+  /* full coach list */
+  const cards = coachCards();
+  if (cards.length) {
+    h += '<div class="sec-title"><h2>' + L("Rekomendasi", "Recommendations") + "</h2></div><div class='stack'>";
+    for (const c of cards) h += coachHtml(c);
+    h += "</div>";
+  }
+  return h;
+}
+
+function patternsHtml(habits) {
+  const t = today();
+  const dowDone = Array(7).fill(0), dowDue = Array(7).fill(0);
+  const buckets = { pagi: 0, siang: 0, sore: 0, malam: 0 };
+  const catDone = {}, catDue = {};
+  let sample = 0;
+
+  for (const hb of habits) {
+    let d = parseKey(hb.startDate); let guard = 0;
+    while (dkey(d) <= t && guard++ < 3000) {
+      const k = dkey(d), e = entry(hb.id, k);
+      if (dayCounts(hb, k)) {
+        if (k < t || (e && e.done)) {
+          dowDue[d.getDay()]++; catDue[hb.category] = (catDue[hb.category] || 0) + 1;
+          if (e && e.done) {
+            sample++; dowDone[d.getDay()]++; catDone[hb.category] = (catDone[hb.category] || 0) + 1;
+            const m = hm2min(e.at || "");
+            if (m != null) buckets[m < 660 ? "pagi" : m < 900 ? "siang" : m < 1080 ? "sore" : "malam"]++;
+          }
+        }
+      }
+      d = addDays(d, 1);
+    }
+  }
+
+  if (sample < 7) return '<p class="sm muted">' + L("Butuh sekitar seminggu pencatatan sebelum pola bisa dibaca. Sejauh ini " + sample + " penyelesaian tercatat.",
+    "Patterns need about a week of logging. So far " + sample + " completions recorded.") + "</p>";
+
+  let h = "";
+  /* day of week */
+  h += '<b class="sm">' + L("Hari terkuat", "Strongest days") + "</b>";
+  h += '<div class="row" style="gap:5px;margin-top:8px;align-items:flex-end;height:64px">';
+  const order = S.prefs.weekStart === "sun" ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
+  const maxR = Math.max(...order.map((i) => (dowDue[i] ? dowDone[i] / dowDue[i] : 0)), 0.01);
+  for (const i of order) {
+    const r = dowDue[i] ? dowDone[i] / dowDue[i] : 0;
+    h += '<div style="flex:1;text-align:center"><div style="height:44px;display:flex;align-items:flex-end"><i style="display:block;width:100%;border-radius:4px;background:' +
+      (r >= 0.8 ? "var(--done)" : r >= 0.5 ? "var(--warn)" : "var(--miss)") + ';height:' + Math.max(4, Math.round(r / maxR * 44)) + 'px;opacity:' + (dowDue[i] ? 1 : .25) + '" title="' + Math.round(r * 100) + '%"></i></div>' +
+      '<small class="xs faint">' + dowShort(i) + "</small></div>";
+  }
+  h += "</div>";
+  const bestDow = order.filter((i) => dowDue[i] >= 2).sort((a, b) => (dowDone[b] / dowDue[b]) - (dowDone[a] / dowDue[a]))[0];
+  const worstDow = order.filter((i) => dowDue[i] >= 2).sort((a, b) => (dowDone[a] / dowDue[a]) - (dowDone[b] / dowDue[b]))[0];
+  if (bestDow != null && worstDow != null && bestDow !== worstDow)
+    h += '<p class="sm muted" style="margin-top:8px">' + L(dowLong(bestDow) + " adalah harimu (" + Math.round(dowDone[bestDow] / dowDue[bestDow] * 100) + "%). " + dowLong(worstDow) + " paling rawan (" + Math.round(dowDone[worstDow] / dowDue[worstDow] * 100) + "%) — pasang versi mini di hari itu.",
+      dowLong(bestDow) + " is your day (" + Math.round(dowDone[bestDow] / dowDue[bestDow] * 100) + "%). " + dowLong(worstDow) + " is the weak spot (" + Math.round(dowDone[worstDow] / dowDue[worstDow] * 100) + "%) — run the tiny version there.") + "</p>";
+
+  /* time of day */
+  const bk = Object.keys(buckets), tot = bk.reduce((n, k) => n + buckets[k], 0);
+  if (tot >= 5) {
+    const nm = { pagi: L("Pagi", "Morning"), siang: L("Siang", "Midday"), sore: L("Sore", "Afternoon"), malam: L("Malam", "Evening") };
+    h += '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)"><b class="sm">' + L("Waktu paling produktif", "Most active window") + "</b>";
+    h += '<div class="alloc" style="margin-top:8px">';
+    const cols = { pagi: "#c9862e", siang: "#dd7a45", sore: "#3b6ea5", malam: "#5a6a8a" };
+    for (const k of bk) if (buckets[k]) h += '<i style="width:' + (buckets[k] / tot * 100) + "%;background:" + cols[k] + '"></i>';
+    h += "</div><div class='dotleg'>";
+    for (const k of bk) if (buckets[k]) h += "<span><em style='background:" + cols[k] + "'></em>" + nm[k] + " " + Math.round(buckets[k] / tot * 100) + "%</span>";
+    h += "</div>";
+    const topB = bk.reduce((a, k) => (buckets[k] > buckets[a] ? k : a), bk[0]);
+    h += '<p class="sm muted" style="margin-top:8px">' + L(Math.round(buckets[topB] / tot * 100) + "% kebiasaanmu selesai di " + nm[topB].toLowerCase() + ". Taruh kebiasaan baru di jendela itu.",
+      Math.round(buckets[topB] / tot * 100) + "% of your habits land in the " + nm[topB].toLowerCase() + ". Put new habits in that window.") + "</p></div>";
+  }
+
+  /* category strength */
+  const cks = Object.keys(catDue).filter((k) => catDue[k] >= 3);
+  if (cks.length >= 2) {
+    cks.sort((a, b) => (catDone[b] || 0) / catDue[b] - (catDone[a] || 0) / catDue[a]);
+    h += '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)"><b class="sm">' + L("Kekuatan per bidang", "Strength by area") + "</b>";
+    for (const k of cks) {
+      const r = (catDone[k] || 0) / catDue[k];
+      h += '<div class="row" style="margin-top:8px"><span class="xs" style="width:110px;flex:none">' + hcatIcon(k) + " " + esc(hcatName(k)) + '</span><div class="grow">' + progressBar(r) + '</div><span class="xs mono muted" style="width:38px;text-align:right">' + Math.round(r * 100) + "%</span></div>";
+    }
+    h += "</div>";
+  }
+
+  /* weekday vs weekend */
+  let wdD = 0, wdT = 0, weD = 0, weT = 0;
+  for (let i = 0; i < 7; i++) { if (i === 0 || i === 6) { weD += dowDone[i]; weT += dowDue[i]; } else { wdD += dowDone[i]; wdT += dowDue[i]; } }
+  if (wdT >= 4 && weT >= 2) {
+    const a = wdD / wdT, b = weD / weT;
+    h += '<p class="sm muted" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">' +
+      L("Hari kerja " + Math.round(a * 100) + "% vs akhir pekan " + Math.round(b * 100) + "%. ", "Weekdays " + Math.round(a * 100) + "% vs weekends " + Math.round(b * 100) + "%. ") +
+      (Math.abs(a - b) < 0.12 ? L("Rutinitasmu tahan di kedua sisi.", "Your routine holds on both sides.")
+        : a > b ? L("Struktur hari kerja jelas membantu. Akhir pekan butuh jangkar sendiri.", "Weekday structure is carrying you — weekends need their own anchor.")
+        : L("Akhir pekan lebih kuat. Cek apakah jadwal hari kerja terlalu padat.", "Weekends are stronger. Check whether the weekday plan is overloaded.")) + "</p>";
+  }
+  return h;
+}
+
+/* =========================================================================
+   View: Settings
+   ========================================================================= */
+function tog(key, label, sub) {
+  const on = !!S.prefs[key];
+  return '<div class="switch"><div class="lb"><b>' + esc(label) + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "") + "</div>" +
+    '<button class="tog" role="switch" aria-checked="' + on + '" data-act="tog" data-k="' + key + '" aria-label="' + esc(label) + '"></button></div>';
+}
+function seg(key, opts, label, sub) {
+  let h = '<div class="switch" style="flex-wrap:wrap"><div class="lb"><b>' + esc(label) + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "") + '</div><div class="segs tight">';
+  for (const [v, t] of opts) h += '<button data-act="pref" data-k="' + key + '" data-v="' + esc(v) + '" aria-pressed="' + (S.prefs[key] === v) + '">' + esc(t) + "</button>";
+  return h + "</div></div>";
+}
+
+function viewSettings() {
+  const perm = notifSupported() ? Notification.permission : "unsupported";
+  const secure = location.protocol === "https:" || location.hostname === "localhost";
+  let h = "";
+
+  /* profile */
+  h += '<div class="sec-title"><h2>' + L("Profil", "Profile") + "</h2></div>";
+  h += '<div class="card">';
+  h += '<label class="f"><span>' + L("Nama panggilan", "Display name") + '</span><input type="text" id="pfName" value="' + esc(S.user.name) + '" placeholder="' + L("Opsional", "Optional") + '"></label>';
+  h += '<label class="f"><span>' + L("Tipe rutinitas", "Routine type") + '</span><select id="pfType">';
+  for (const [v, t] of [["student", L("Pelajar / Mahasiswa", "Student")], ["professional", L("Profesional", "Professional")], ["freelancer", L("Freelancer", "Freelancer")], ["parent", L("Orang tua", "Parent")], ["mixed", L("Campuran", "Mixed")]])
+    h += '<option value="' + v + '"' + (S.user.routineType === v ? " selected" : "") + ">" + esc(t) + "</option>";
+  h += "</select></label>";
+  h += '<span class="sm" style="font-weight:600;color:var(--muted);display:block;margin-bottom:6px">' + L("Fokus", "Focus areas") + "</span><div class='segs tight'>";
+  for (const k of Object.keys(HCATS)) h += '<button data-act="focus" data-k="' + k + '" aria-pressed="' + S.user.focusAreas.includes(k) + '">' + hcatIcon(k) + " " + esc(hcatName(k)) + "</button>";
+  h += "</div>";
+  h += '<button class="btn sm ghost full" style="margin-top:14px" data-act="save-profile">' + L("Simpan profil", "Save profile") + "</button>";
+  h += "</div>";
+
+  /* notifications */
+  h += '<div class="sec-title"><h2>' + L("Pengingat", "Reminders") + "</h2></div>";
+  h += '<div class="card">';
+  const pill = perm === "granted" ? '<span class="chip ok">' + L("Diizinkan", "Granted") + "</span>"
+    : perm === "denied" ? '<span class="chip bad">' + L("Diblokir", "Blocked") + "</span>"
+    : perm === "unsupported" ? '<span class="chip warn">' + L("Tidak didukung", "Unsupported") + "</span>"
+    : '<span class="chip warn">' + L("Belum diminta", "Not requested") + "</span>";
+  h += '<div class="spread"><div class="lb"><b>' + L("Notifikasi browser", "Browser notifications") + "</b>" + pill + "</div>";
+  if (perm !== "granted" && perm !== "unsupported") h += '<button class="btn sm" data-act="ask-notif">' + L("Izinkan", "Allow") + "</button>";
+  h += "</div>";
+  h += '<p class="hint" style="margin-top:8px">' + (perm === "granted"
+    ? L("Notifikasi muncul saat tab ini terbuka di latar belakang. Kalau tab ditutup, pengingat yang terlewat akan dirangkum saat kamu membuka aplikasi lagi.",
+        "Notifications fire while this tab runs in the background. If the tab is closed, missed reminders are summarised when you reopen the app.")
+    : L("Tanpa izin, pengingat tetap muncul sebagai kartu di dalam aplikasi.", "Without permission, reminders still appear as in-app cards.")) + "</p>";
+
+  h += '<div style="margin-top:6px">';
+  h += tog("notifEnabled", L("Aktifkan pengingat", "Reminders on"), L("Matikan sementara tanpa menghapus pengaturan.", "Pause everything without losing settings."));
+  h += tog("sound", L("Suara", "Sound"), L("Nada singkat saat pengingat muncul.", "Short tone when a reminder fires."));
+  h += tog("vibrate", L("Getar", "Vibration"), L("Hanya di perangkat yang mendukung.", "Supported devices only."));
+  h += tog("dailyCheckin", L("Check-in harian", "Daily check-in"), L("Satu rangkuman kebiasaan yang belum dicentang.", "One summary of habits still open."));
+  h += "</div>";
+
+  h += '<div class="f2" style="margin-top:14px">';
+  h += '<label class="f"><span>' + L("Jam tenang mulai", "Quiet hours start") + '</span><input type="time" data-act="pref-time" data-k="quietStart" value="' + esc(S.prefs.quietStart) + '"></label>';
+  h += '<label class="f"><span>' + L("Jam tenang selesai", "Quiet hours end") + '</span><input type="time" data-act="pref-time" data-k="quietEnd" value="' + esc(S.prefs.quietEnd) + '"></label>';
+  h += '<label class="f"><span>' + L("Maks. notifikasi/hari", "Max notifications/day") + '</span><input type="number" min="1" max="30" data-act="pref-num" data-k="maxPerDay" value="' + (S.prefs.maxPerDay || 10) + '"></label>';
+  h += '<label class="f"><span>' + L("Waktu check-in", "Check-in time") + '</span><input type="time" data-act="pref-time" data-k="checkinTime" value="' + esc(S.prefs.checkinTime) + '"></label>';
+  h += "</div>";
+  h += '<p class="hint">' + L("Pengingat dikirim sebelum waktu kegiatan (bawaan 10 menit) supaya kamu sempat bersiap, bukan tepat saat waktunya.",
+    "Reminders arrive before the activity (10 min by default) so you have time to prepare — not at the exact moment.") + "</p>";
+
+  const paused = S.prefs.pausedUntil && today() <= S.prefs.pausedUntil;
+  h += '<div class="switch"><div class="lb"><b>' + L("Mode libur", "Vacation mode") + "</b><span>" +
+    (paused ? L("Aktif sampai " + fmtDateShort(S.prefs.pausedUntil) + " — streak tidak putus.", "Active until " + fmtDateShort(S.prefs.pausedUntil) + " — streaks stay safe.")
+            : L("Jeda semua kebiasaan & pengingat tanpa merusak streak.", "Pause all habits and reminders without breaking streaks.")) + "</span></div>" +
+    '<button class="btn sm ghost" data-act="vacation">' + (paused ? L("Akhiri", "End") : L("Jeda…", "Pause…")) + "</button></div>";
+  h += "</div>";
+
+  /* prayer times */
+  const pr = S.prefs.prayer || {};
+  h += '<div class="sec-title"><h2>Jadwal Sholat</h2></div>';
+  h += '<div class="card">';
+  h += '<div class="switch"><div class="lb"><b>Jadwal sholat otomatis</b><span>Dihitung dari lokasi, tanpa internet. Muncul di linimasa setiap hari.</span></div>' +
+    '<button class="tog" role="switch" aria-checked="' + (!!pr.enabled) + '" data-act="pr-toggle" aria-label="Jadwal sholat otomatis"></button></div>';
+  if (pr.enabled) {
+    const tt = prayerTimes(today());
+    if (tt) {
+      h += '<div class="row wrap" style="gap:6px;margin:8px 0 4px">';
+      for (const [k, nm] of [["fajr", "Subuh"], ["sunrise", "Terbit"], ["dhuhr", "Dzuhur"], ["asr", "Ashar"], ["maghrib", "Maghrib"], ["isha", "Isya"]])
+        h += '<span class="chip ' + (k === "sunrise" ? "line" : "ok") + '">' + nm + " " + fmtTime(tt[k]) + "</span>";
+      h += '</div><p class="hint">Hari ini di ' + esc(pr.place || "lokasi tersimpan") + '. Cocokkan sesekali dengan jadwal Kemenag untuk kotamu.</p>';
+    }
+    h += '<label class="f" style="margin-top:12px"><span>Lokasi</span><select id="prCity">';
+    const known = PRAYER_CITIES.find((c) => c[0] === pr.place);
+    for (const c of PRAYER_CITIES) h += '<option value="' + esc(c[0]) + '"' + (known && known[0] === c[0] ? " selected" : "") + ">" + esc(c[0]) + "</option>";
+    h += '<option value="__custom"' + (known ? "" : " selected") + ">Lokasi lain (koordinat)</option></select></label>";
+    if (!known) {
+      h += '<div class="f2"><label class="f"><span>Lintang</span><input type="number" step="0.0001" id="prLat" value="' + esc(pr.lat) + '"></label>' +
+        '<label class="f"><span>Bujur</span><input type="number" step="0.0001" id="prLng" value="' + esc(pr.lng) + '"></label></div>';
+    }
+    h += '<button class="btn sm ghost full" data-act="pr-gps">📍 Pakai lokasi saya sekarang (GPS)</button>';
+    h += '<span class="sm" style="font-weight:600;color:var(--muted);display:block;margin:14px 0 6px">Ingatkan sholat</span><div class="segs tight">';
+    for (const [k, nm] of PRAYERS) h += '<button data-act="pr-remind" data-k="' + k + '" aria-pressed="' + !!(pr.remind && pr.remind[k]) + '">' + nm + "</button>";
+    h += "</div>";
+    h += '<span class="sm" style="font-weight:600;color:var(--muted);display:block;margin:14px 0 6px">Berapa menit sebelum azan</span><div class="segs tight">';
+    for (const v of [0, -5, -10, -15]) h += '<button data-act="pr-offset" data-v="' + v + '" aria-pressed="' + ((pr.offset ?? -10) === v) + '">' + (v === 0 ? "Tepat waktu" : Math.abs(v) + " menit") + "</button>";
+    h += "</div>";
+    h += '<p class="hint" style="margin-top:10px">Parameter Kemenag RI: sudut Subuh 20°, Isya 18°, Ashar mazhab Syafi\'i, ditambah ihtiyat 2 menit. Pengingat sholat tetap muncul saat jam tenang.</p>';
+  }
+  h += "</div>";
+
+  /* appearance */
+  h += '<div class="sec-title"><h2>' + L("Tampilan", "Appearance") + "</h2></div>";
+  h += '<div class="card">';
+  h += seg("theme", [["system", "Ikuti sistem"], ["light", "Terang"], ["dark", "Gelap"]], "Tema");
+  h += tog("showEmpty", L("Tampilkan waktu kosong", "Show empty slots"), L("Tunjukkan celah di antara kegiatan.", "Surface gaps between activities."));
+  h += "</div>";
+
+  /* data */
+  h += '<div class="sec-title"><h2>' + L("Data", "Data") + "</h2></div>";
+  h += '<div class="card">';
+  h += '<p class="sm muted">' + L("Semua data tersimpan hanya di browser ini (localStorage). Tidak ada server, tidak ada pelacakan, tidak ada koneksi keluar.",
+    "All data stays in this browser (localStorage). No server, no tracking, no outbound connections.") + "</p>";
+  const bytes = (() => { try { return new Blob([localStorage.getItem(KEY) || ""]).size; } catch (e) { return 0; } })();
+  h += '<p class="xs faint" style="margin-top:6px">' + L("Ukuran: ", "Size: ") + (bytes / 1024).toFixed(1) + " KB · " + S.habits.length + L(" kebiasaan · ", " habits · ") +
+    Object.keys(S.habitLog).length + L(" catatan harian", " daily records") + "</p>";
+  h += '<div class="row wrap" style="margin-top:12px;gap:8px">';
+  h += '<button class="btn sm" data-act="export-cal">📅 Kirim ke Google Calendar</button>';
+  h += '<button class="btn sm ghost" data-act="export">' + L("Ekspor JSON", "Export JSON") + "</button>";
+  h += '<button class="btn sm ghost" data-act="import">' + L("Impor", "Import") + "</button>";
+  h += '<button class="btn sm ghost" data-act="reset-day">' + L("Hapus catatan hari ini", "Clear today's log") + "</button>";
+  h += '<button class="btn sm danger" data-act="wipe">' + L("Hapus semua data", "Erase everything") + "</button>";
+  h += "</div>";
+  h += '<input type="file" id="importFile" accept="application/json,.json" hidden>';
+  h += "</div>";
+
+  /* offline honesty */
+  h += '<div class="sec-title"><h2>' + L("Offline & Latar Belakang", "Offline & background") + "</h2></div>";
+  h += '<div class="card"><p class="sm muted">' +
+    L("Aplikasi ini satu berkas HTML: setelah terbuka, semuanya berjalan tanpa internet. Service Worker untuk notifikasi saat tab tertutup hanya bisa didaftarkan dari server https, bukan dari berkas lokal. Status sekarang: ",
+      "This app is a single HTML file: once open, everything runs without internet. A Service Worker for notifications while the tab is closed can only be registered from an https origin — not from a local file. Current status: ") +
+    "</p><p class='sm' style='margin-top:6px'><b>" + (secure ? L("Konteks aman: Service Worker bisa dipakai jika file ini di-host.", "Secure context — a Service Worker is possible if this file is hosted.")
+      : L("Berkas lokal (file://): Service Worker tidak tersedia. Pengingat berjalan selama tab terbuka, dan yang terlewat dirangkum saat dibuka kembali.",
+          "Local file (file://) — Service Worker unavailable. Reminders run while the tab is open; missed ones are summarised on reopen.")) + "</b></p></div>";
+
+  h += '<p class="xs faint" style="text-align:center;margin:22px 0 6px">Ritma · ' + L("data lokal, tanpa akun", "local data, no account") + "</p>";
+  return h;
+}
+
+/* =========================================================================
+   Modal plumbing
+   ========================================================================= */
+let modalCleanup = null;
+function openModal(title, sub, bodyHtml, footHtml, onMount) {
+  closeModal();
+  const el = document.createElement("div");
+  el.className = "scrim"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+  el.innerHTML = '<div class="sheet"><header><div><h2>' + esc(title) + "</h2>" + (sub ? "<p>" + esc(sub) + "</p>" : "") +
+    '</div><button class="iconbtn" data-act="close-modal" aria-label="' + L("Tutup", "Close") + '">×</button></header>' +
+    '<div class="mbody">' + bodyHtml + '</div><div class="foot">' + footHtml + "</div></div>";
+  $("#modal").appendChild(el);
+  el.addEventListener("mousedown", (e) => { if (e.target === el) closeModal(); });
+  const onKey = (e) => { if (e.key === "Escape") closeModal(); };
+  document.addEventListener("keydown", onKey);
+  modalCleanup = () => document.removeEventListener("keydown", onKey);
+  const first = el.querySelector("input,select,textarea,button:not([data-act='close-modal'])");
+  if (first && window.innerWidth >= 1000) first.focus();
+  if (onMount) onMount(el);
+  return el;
+}
+function closeModal() {
+  if (modalCleanup) { modalCleanup(); modalCleanup = null; }
+  $("#modal").innerHTML = "";
+}
+
+/* ---------- activity editor ---------- */
+function activityModal(id) {
+  const sch = S.schedules.find((s) => s.id === SCHED_TAB) || scheduleForDate(today()) || S.schedules[0];
+  if (!sch) { toast(L("Buat jadwal dulu", "Create a schedule first"), null, "warn"); return; }
+  const a = id ? sch.activities.find((x) => x.id === id) : null;
+  const d = a || { name: "", category: "routine", startTime: "07:00", duration: 30, isFixed: true, priority: "medium", location: "", notes: "", reminderEnabled: false, reminderOffset: S.prefs.defaultOffset };
+
+  let b = "";
+  b += '<label class="f"><span>' + L("Nama kegiatan", "Activity name") + '</span><input type="text" id="acName" value="' + esc(a ? actName(a) : "") + '" placeholder="' + L("mis. Belajar skill", "e.g. Skill learning") + '" required></label>';
+  b += '<label class="f"><span>' + L("Kategori", "Category") + '</span><select id="acCat">';
+  for (const k of Object.keys(CATS)) b += '<option value="' + k + '"' + (d.category === k ? " selected" : "") + ">" + CATS[k].ic + " " + esc(catName(k)) + "</option>";
+  b += "</select></label>";
+  b += '<div class="f2"><label class="f"><span>' + L("Jam mulai", "Start time") + '</span><input type="time" id="acStart" value="' + esc(d.startTime) + '" required></label>' +
+    '<label class="f"><span>' + L("Durasi (menit)", "Duration (min)") + '</span><input type="number" id="acDur" min="5" max="960" step="5" value="' + d.duration + '" required></label></div>';
+  b += '<label class="f"><span>' + L("Sifat", "Flexibility") + '</span><div class="segs" id="acFixed">' +
+    '<button type="button" data-v="1" aria-pressed="' + (d.isFixed ? "true" : "false") + '">' + L("Tetap tiap hari", "Fixed daily") + "</button>" +
+    '<button type="button" data-v="0" aria-pressed="' + (!d.isFixed ? "true" : "false") + '">' + L("Fleksibel", "Flexible") + "</button></div></label>";
+  b += '<label class="f"><span>' + L("Prioritas", "Priority") + '</span><div class="segs" id="acPri">' +
+    [["high", L("Tinggi", "High")], ["medium", L("Sedang", "Medium")], ["low", L("Rendah", "Low")]]
+      .map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (d.priority === v) + '">' + t + "</button>").join("") + "</div></label>";
+  b += '<label class="f"><span>' + L("Lokasi (opsional)", "Location (optional)") + '</span><input type="text" id="acLoc" value="' + esc(d.location || "") + '" placeholder="' + L("rumah, kantor, gym…", "home, office, gym…") + '"></label>';
+  b += '<div class="switch" style="border-top:1px solid var(--border);margin-top:6px"><div class="lb"><b>' + L("Pengingat", "Reminder") + "</b><span>" + L("Notifikasi sebelum kegiatan dimulai.", "Notify before it starts.") + '</span></div><button class="tog" type="button" role="switch" aria-checked="' + (d.reminderEnabled ? "true" : "false") + '" id="acRem"></button></div>';
+  b += '<label class="f" id="acOffWrap" style="' + (d.reminderEnabled ? "" : "display:none") + '"><span>' + L("Ingatkan sebelum", "Remind before") + '</span><div class="segs">' +
+    [-30, -15, -10, -5, 0].map((v) => '<button type="button" class="offbtn" data-v="' + v + '" aria-pressed="' + ((d.reminderOffset ?? -10) === v) + '">' + (v === 0 ? L("Tepat waktu", "On time") : Math.abs(v) + L(" mnt", " min")) + "</button>").join("") + "</div></label>";
+  b += '<label class="f"><span>' + L("Catatan", "Notes") + '</span><textarea id="acNotes" placeholder="' + L("opsional", "optional") + '">' + esc(d.notes || "") + "</textarea></label>";
+  b += '<div id="acErr"></div>';
+
+  const foot = (a ? '<button class="btn ghost" data-act="del-act" data-id="' + esc(a.id) + '" style="flex:0 0 auto;color:var(--miss)">' + L("Hapus", "Delete") + "</button>" : "") +
+    '<button class="btn ghost" data-act="close-modal">' + L("Batal", "Cancel") + '</button><button class="btn" data-act="save-act" data-id="' + esc(a ? a.id : "") + '">' + L("Simpan", "Save") + "</button>";
+
+  openModal(a ? L("Ubah kegiatan", "Edit activity") : L("Kegiatan baru", "New activity"), sch.name, b, foot, (el) => {
+    el.querySelectorAll("#acFixed button,#acPri button,.offbtn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+      });
+    });
+    const rem = el.querySelector("#acRem");
+    rem.addEventListener("click", () => {
+      const on = rem.getAttribute("aria-checked") !== "true";
+      rem.setAttribute("aria-checked", String(on));
+      el.querySelector("#acOffWrap").style.display = on ? "" : "none";
+    });
+  });
+}
+
+function saveActivity(id) {
+  const sch = S.schedules.find((s) => s.id === SCHED_TAB) || scheduleForDate(today()) || S.schedules[0];
+  const el = $("#modal");
+  const name = $("#acName", el).value.trim();
+  const start = $("#acStart", el).value;
+  const dur = parseInt($("#acDur", el).value, 10);
+  const errBox = $("#acErr", el);
+  const fail = (m) => { errBox.innerHTML = '<div class="err">⚠ <span>' + esc(m) + "</span></div>"; };
+
+  if (!name) return fail(L("Nama kegiatan wajib diisi.", "Activity name is required."));
+  if (hm2min(start) == null) return fail(L("Format jam harus HH:MM.", "Time must be HH:MM."));
+  if (!(dur >= 5 && dur <= 960)) return fail(L("Durasi harus 5–960 menit.", "Duration must be 5–960 minutes."));
+
+  const pressed = (sel) => { const b = el.querySelector(sel + ' button[aria-pressed="true"]'); return b ? b.dataset.v : null; };
+  const remOn = $("#acRem", el).getAttribute("aria-checked") === "true";
+  const offBtn = el.querySelector('.offbtn[aria-pressed="true"]');
+
+  const next = {
+    id: id || uid("act"),
+    name, nameEn: "", category: $("#acCat", el).value,
+    startTime: start, duration: dur,
+    isFixed: pressed("#acFixed") === "1",
+    priority: pressed("#acPri") || "medium",
+    location: $("#acLoc", el).value.trim(),
+    notes: $("#acNotes", el).value.trim(),
+    reminderEnabled: remOn,
+    reminderOffset: offBtn ? parseInt(offBtn.dataset.v, 10) : -10,
+  };
+
+  const probe = { activities: sch.activities.filter((x) => x.id !== next.id).concat([next]) };
+  const cl = conflictsIn(probe, null).filter(([a, b2]) => a.id === next.id || b2.id === next.id);
+  if (cl.length) {
+    const other = cl[0][0].id === next.id ? cl[0][1] : cl[0][0];
+    if (!confirm(L("“" + name + "” bertabrakan dengan “" + actName(other) + "”. Tetap simpan?",
+                   "“" + name + "” overlaps “" + actName(other) + "”. Save anyway?"))) return;
+  }
+
+  const i = sch.activities.findIndex((x) => x.id === next.id);
+  if (i >= 0) sch.activities[i] = Object.assign(sch.activities[i], next);
+  else sch.activities.push(next);
+  save(true); closeModal(); render();
+  toast(L("Tersimpan", "Saved"), name + " · " + fmtTime(start), "ok");
+}
+
+/* ---------- schedule variant editor ---------- */
+function scheduleModal(id) {
+  const s = id ? S.schedules.find((x) => x.id === id) : null;
+  const days = s ? (s.dayFilter || []).slice() : [];
+  let b = '<label class="f"><span>' + L("Nama variasi", "Variant name") + '</span><input type="text" id="scName" value="' + esc(s ? s.name : "") + '" placeholder="' + L("mis. Hari ujian", "e.g. Exam day") + '"></label>';
+  b += '<span class="sm" style="font-weight:600;color:var(--muted);display:block;margin-bottom:6px">' + L("Berlaku pada hari", "Applies on") + "</span>";
+  b += '<div class="segs" id="scDays">';
+  for (const i of (S.prefs.weekStart === "sun" ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]))
+    b += '<button type="button" data-d="' + i + '" aria-pressed="' + days.includes(i) + '">' + dowShort(i) + "</button>";
+  b += "</div><p class='hint'>" + L("Hari yang dipakai variasi lain akan berpindah ke variasi ini.", "Days claimed by another variant will move to this one.") + "</p>";
+  if (!s) {
+    b += '<label class="f" style="margin-top:14px"><span>' + L("Isi awal", "Starting content") + '</span><select id="scSeed">' +
+      '<option value="">' + L("Kosong", "Empty") + "</option>" +
+      S.schedules.map((x) => '<option value="' + x.id + '">' + L("Salin dari ", "Copy from ") + esc(x.name) + "</option>").join("") +
+      "</select></label>";
+  }
+  const foot = (s && S.schedules.length > 1 ? '<button class="btn ghost" data-act="del-sched" data-id="' + esc(s.id) + '" style="flex:0 0 auto;color:var(--miss)">' + L("Hapus", "Delete") + "</button>" : "") +
+    '<button class="btn ghost" data-act="close-modal">' + L("Batal", "Cancel") + '</button><button class="btn" data-act="save-sched" data-id="' + esc(s ? s.id : "") + '">' + L("Simpan", "Save") + "</button>";
+  openModal(s ? L("Atur jadwal", "Schedule setup") : L("Variasi jadwal baru", "New schedule variant"), null, b, foot, (el) => {
+    el.querySelectorAll("#scDays button").forEach((btn) => btn.addEventListener("click", () => {
+      btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    }));
+  });
+}
+function saveSchedule(id) {
+  const el = $("#modal");
+  const name = $("#scName", el).value.trim();
+  if (!name) { toast(L("Nama wajib diisi", "Name required"), null, "warn"); return; }
+  const days = Array.from(el.querySelectorAll('#scDays button[aria-pressed="true"]')).map((b) => +b.dataset.d);
+  let s = id ? S.schedules.find((x) => x.id === id) : null;
+  if (!s) {
+    const seedId = $("#scSeed", el) ? $("#scSeed", el).value : "";
+    const src = S.schedules.find((x) => x.id === seedId);
+    s = { id: uid("sch"), name, type: "custom", dayFilter: days, activities: src ? src.activities.map((a) => Object.assign({}, a, { id: uid("act") })) : [] };
+    S.schedules.push(s);
+  } else { s.name = name; s.dayFilter = days; }
+  for (const o of S.schedules) if (o.id !== s.id) o.dayFilter = (o.dayFilter || []).filter((d) => !days.includes(d));
+  SCHED_TAB = s.id;
+  save(true); closeModal(); render();
+}
+
+/* ---------- habit editor ---------- */
+function habitModal(id, preset) {
+  const h = id ? S.habits.find((x) => x.id === id) : null;
+  const d = h || Object.assign({
+    name: "", category: (S.user.focusAreas[0] || "health"), motivation: "", tiny: "",
+    frequency: { type: "daily", days: [1, 2, 3, 4, 5], count: 3 },
+    targetDays: 66, startDate: today(),
+    anchor: { type: "after-activity", value: "" },
+    reminderEnabled: true, reminderTime: "", reminderOffset: -5, status: "active",
+  }, preset || {});
+  const f = d.frequency || { type: "daily" };
+  const acts = actsFor(today());
+
+  let b = "";
+  b += '<label class="f"><span>' + L("Kebiasaan apa?", "What is the habit?") + '</span><input type="text" id="hName" value="' + esc(d.name) + '" placeholder="' + L("mis. Belajar Python 30 menit", "e.g. Study Python 30 minutes") + '"></label>';
+  b += '<label class="f"><span>' + L("Bidang", "Area") + '</span><select id="hCat">';
+  for (const k of Object.keys(HCATS)) b += '<option value="' + k + '"' + (d.category === k ? " selected" : "") + ">" + hcatIcon(k) + " " + esc(hcatName(k)) + "</option>";
+  b += "</select></label>";
+
+  b += '<label class="f"><span>' + L("Kenapa ini penting? (Motivasi)", "Why does this matter? (Motivation)") + '</span><textarea id="hWhy" placeholder="' + L("Kaitkan dengan hal yang kamu pedulikan, bukan target angka.", "Tie it to something you care about, not a number.") + '">' + esc(d.motivation || "") + "</textarea></label>";
+
+  b += '<div class="coach" style="margin-bottom:14px"><b>' + L("Jangkar (niat implementasi)", "Anchor (implementation intention)") + "</b><p>" +
+    L("“Setelah X, saya akan Y.” Menempelkan kebiasaan baru pada rutinitas yang sudah otomatis jauh lebih efektif daripada mengandalkan niat.",
+      "“After X, I will Y.” Attaching a new habit to an already-automatic routine beats relying on intent.") + "</p></div>";
+  b += '<label class="f"><span>' + L("Jenis jangkar", "Anchor type") + '</span><div class="segs" id="hAnchorType">' +
+    [["after-activity", L("Setelah kegiatan", "After an activity")], ["time", L("Jam tertentu", "At a time")], ["location", L("Di tempat", "At a place")]]
+      .map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + ((d.anchor && d.anchor.type) === v) + '">' + t + "</button>").join("") + "</div></label>";
+  b += '<div id="hAnchorVal">';
+  b += '<label class="f" data-w="after-activity"><span>' + L("Setelah kegiatan", "After activity") + '</span><select id="hAnchorAct"><option value="">' + L("Pilih kegiatan", "Choose") + "</option>" +
+    acts.filter((a) => a.category !== "sleep").map((a) => '<option value="' + a.id + '"' + (d.anchor && d.anchor.value === a.id ? " selected" : "") + ">" + esc(actName(a)) + " · " + L("selesai ", "ends ") + fmtTime(min2hm(actEnd(a))) + "</option>").join("") + "</select></label>";
+  b += '<label class="f" data-w="time"><span>' + L("Pukul", "At") + '</span><input type="time" id="hAnchorTime" value="' + esc(d.anchor && d.anchor.type === "time" ? d.anchor.value : "") + '"></label>';
+  b += '<label class="f" data-w="location"><span>' + L("Tempat", "Place") + '</span><input type="text" id="hAnchorLoc" value="' + esc(d.anchor && d.anchor.type === "location" ? d.anchor.value : "") + '" placeholder="' + L("gym, meja belajar…", "gym, desk…") + '"></label>';
+  b += "</div>";
+
+  b += '<label class="f"><span>' + L("Versi mini (untuk hari yang berat)", "Tiny version (for hard days)") + '</span><input type="text" id="hTiny" value="' + esc(d.tiny || "") + '" placeholder="' + L("mis. buka buku 2 menit", "e.g. open the book for 2 minutes") + '"><p class="hint">' +
+    L("Saran BJ Fogg (Tiny Habits, 2019): kalau sedang berat, kecilkan perilakunya. Jangan mengandalkan motivasi.", "BJ Fogg: when ability drops, shrink the behaviour — do not lean on motivation.") + "</p></label>";
+
+  b += '<label class="f"><span>' + L("Frekuensi", "Frequency") + '</span><div class="segs" id="hFreq">' +
+    [["daily", L("Tiap hari", "Daily")], ["days", L("Hari tertentu", "Certain days")], ["count", L("N× seminggu", "N× / week")]]
+      .map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (f.type === v) + '">' + t + "</button>").join("") + "</div></label>";
+  b += '<div class="f" id="hDays" style="' + (f.type === "days" ? "" : "display:none") + '"><span>' + L("Pilih hari", "Pick days") + '</span><div class="segs">' +
+    (S.prefs.weekStart === "sun" ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]).map((i) => '<button type="button" data-d="' + i + '" aria-pressed="' + ((f.days || []).includes(i)) + '">' + dowShort(i) + "</button>").join("") + "</div></div>";
+  b += '<label class="f" id="hCount" style="' + (f.type === "count" ? "" : "display:none") + '"><span>' + L("Berapa kali seminggu?", "How many times a week?") + '</span><input type="number" id="hCountN" min="1" max="7" value="' + (f.count || 3) + '"></label>';
+
+  b += '<label class="f"><span>' + L("Target pembentukan (hari)", "Formation target (days)") + '</span><input type="number" id="hTarget" min="7" max="365" value="' + (d.targetDays || 66) + '"><p class="hint">' +
+    L("66 hari adalah median dari riset Lally dkk. (2010), dengan rentang 18 sampai 254 hari. Anggap sebagai penunjuk arah, bukan tenggat.",
+      "66 days is the average from Lally et al. — the real range was 18–254 days. Treat it as a direction, not a deadline.") + "</p></label>";
+
+  b += '<div class="switch" style="border-top:1px solid var(--border)"><div class="lb"><b>' + L("Pengingat", "Reminder") + "</b><span>" + L("Dikirim sebelum waktu jangkar.", "Sent before the anchor time.") + '</span></div><button class="tog" type="button" role="switch" aria-checked="' + (d.reminderEnabled ? "true" : "false") + '" id="hRem"></button></div>';
+  b += '<div id="hRemWrap" style="' + (d.reminderEnabled ? "" : "display:none") + '"><div class="f2">' +
+    '<label class="f"><span>' + L("Waktu khusus (opsional)", "Specific time (optional)") + '</span><input type="time" id="hTime" value="' + esc(d.reminderTime || "") + '"></label>' +
+    '<label class="f"><span>' + L("Sebelum", "Before") + '</span><select id="hOff">' + [-30, -15, -10, -5, 0].map((v) => '<option value="' + v + '"' + ((d.reminderOffset ?? -5) === v ? " selected" : "") + ">" + (v === 0 ? L("Tepat waktu", "On time") : Math.abs(v) + L(" menit", " min")) + "</option>").join("") + "</select></label></div></div>";
+
+  if (h) b += '<label class="f"><span>' + L("Status", "Status") + '</span><div class="segs" id="hStatus">' +
+    [["active", L("Aktif", "Active")], ["paused", L("Dijeda", "Paused")], ["archived", L("Diarsipkan", "Archived")]]
+      .map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (d.status === v) + '">' + t + "</button>").join("") + "</div></label>";
+
+  b += '<div id="hErr"></div>';
+
+  const foot = (h ? '<button class="btn ghost" data-act="del-habit" data-id="' + esc(h.id) + '" style="flex:0 0 auto;color:var(--miss)">' + L("Hapus", "Delete") + "</button>" : "") +
+    '<button class="btn ghost" data-act="close-modal">' + L("Batal", "Cancel") + '</button><button class="btn" data-act="save-habit" data-id="' + esc(h ? h.id : "") + '">' + L("Simpan", "Save") + "</button>";
+
+  openModal(h ? L("Ubah kebiasaan", "Edit habit") : L("Kebiasaan baru", "New habit"), h ? null : L("B = Motivasi × Kemampuan × Pemicu", "B = Motivation × Ability × Prompt"), b, foot, (el) => {
+    const syncAnchor = () => {
+      const v = el.querySelector('#hAnchorType button[aria-pressed="true"]').dataset.v;
+      el.querySelectorAll("#hAnchorVal [data-w]").forEach((x) => { x.style.display = x.dataset.w === v ? "" : "none"; });
+    };
+    el.querySelectorAll("#hAnchorType button,#hFreq button,#hStatus button").forEach((btn) => btn.addEventListener("click", () => {
+      btn.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      syncAnchor();
+      const ft = el.querySelector('#hFreq button[aria-pressed="true"]').dataset.v;
+      el.querySelector("#hDays").style.display = ft === "days" ? "" : "none";
+      el.querySelector("#hCount").style.display = ft === "count" ? "" : "none";
+    }));
+    el.querySelectorAll("#hDays .segs button").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    }));
+    const rem = el.querySelector("#hRem");
+    rem.addEventListener("click", () => {
+      const on = rem.getAttribute("aria-checked") !== "true";
+      rem.setAttribute("aria-checked", String(on));
+      el.querySelector("#hRemWrap").style.display = on ? "" : "none";
+    });
+    syncAnchor();
+  });
+}
+
+function saveHabit(id) {
+  const el = $("#modal");
+  const name = $("#hName", el).value.trim();
+  const errBox = $("#hErr", el);
+  const fail = (m) => { errBox.innerHTML = '<div class="err">⚠ <span>' + esc(m) + "</span></div>"; };
+  if (!name) return fail(L("Nama kebiasaan wajib diisi.", "Habit name is required."));
+
+  const aType = el.querySelector('#hAnchorType button[aria-pressed="true"]').dataset.v;
+  const aVal = aType === "after-activity" ? $("#hAnchorAct", el).value
+    : aType === "time" ? $("#hAnchorTime", el).value
+    : $("#hAnchorLoc", el).value.trim();
+  if (aType === "after-activity" && aVal && !findActivity(aVal)) return fail(L("Kegiatan jangkar tidak ditemukan.", "Anchor activity not found."));
+  if (aType === "time" && aVal && hm2min(aVal) == null) return fail(L("Jam jangkar tidak valid.", "Anchor time is invalid."));
+
+  const fType = el.querySelector('#hFreq button[aria-pressed="true"]').dataset.v;
+  const days = Array.from(el.querySelectorAll('#hDays .segs button[aria-pressed="true"]')).map((b) => +b.dataset.d);
+  if (fType === "days" && !days.length) return fail(L("Pilih minimal satu hari.", "Pick at least one day."));
+  const cnt = clamp(parseInt($("#hCountN", el).value, 10) || 3, 1, 7);
+
+  const remOn = $("#hRem", el).getAttribute("aria-checked") === "true";
+  const rTime = $("#hTime", el).value;
+  if (remOn && !rTime && aType === "location") return fail(L("Jangkar lokasi tidak punya waktu. Isi waktu khusus untuk pengingat.", "A location anchor has no time — set a specific reminder time."));
+  if (remOn && !rTime && aType === "after-activity" && !aVal) return fail(L("Pilih kegiatan jangkar atau isi waktu khusus.", "Choose an anchor activity or set a specific time."));
+
+  const st = el.querySelector('#hStatus button[aria-pressed="true"]');
+  const existing = id ? S.habits.find((x) => x.id === id) : null;
+  const next = {
+    id: id || uid("habit"),
+    name, category: $("#hCat", el).value,
+    motivation: $("#hWhy", el).value.trim(),
+    tiny: $("#hTiny", el).value.trim(),
+    frequency: { type: fType, days, count: cnt },
+    targetDays: clamp(parseInt($("#hTarget", el).value, 10) || 66, 7, 365),
+    startDate: existing ? existing.startDate : today(),
+    anchor: { type: aType, value: aVal },
+    reminderEnabled: remOn,
+    reminderTime: rTime,
+    reminderOffset: parseInt($("#hOff", el).value, 10),
+    status: st ? st.dataset.v : "active",
+  };
+  if (existing) Object.assign(existing, next); else S.habits.push(next);
+  save(true); closeModal(); render();
+  toast(existing ? L("Diperbarui", "Updated") : L("Kebiasaan dibuat", "Habit created"),
+    intentionSentence(next) || name, "ok");
+}
+
+/* ---------- check-off sheet ---------- */
+function checkHabit(id) {
+  const t = today();
+  const hb = S.habits.find((x) => x.id === id);
+  if (!hb) return;
+  if (isDone(id, t)) {           // un-check without ceremony
+    delete S.habitLog[logKey(id, t)];
+    save(); render();
+    toast(L("Dibatalkan", "Unchecked"), hb.name, "info");
+    return;
+  }
+  const e = { done: true, at: min2hm(nowMin()), difficulty: null, motivation: null, note: "" };
+  S.habitLog[logKey(id, t)] = e;
+  save();
+  const st = streakOf(hb);
+  const isCount = hb.frequency && hb.frequency.type === "count";
+
+  let b = '<div style="text-align:center;padding:4px 0 14px">';
+  b += '<div style="font-size:2.4rem;line-height:1">' + hcatIcon(hb.category) + "</div>";
+  b += '<div class="streak-big" style="justify-content:center;margin-top:8px"><b>' + st + '</b><span class="muted">' + (isCount ? L("minggu", "weeks") : L("hari", "days")) + "</span></div>";
+  b += '<p class="sm muted" style="margin-top:4px">' + esc(milestoneLine(hb, st)) + "</p></div>";
+  b += '<label class="f"><span>' + L("Seberapa berat tadi?", "How hard was it?") + '</span><div class="segs" id="ckDiff">' +
+    [1, 2, 3, 4, 5].map((n) => '<button type="button" data-v="' + n + '" aria-pressed="false" style="flex:1">' + n + "</button>").join("") +
+    '</div><p class="hint">' + L("1 = hampir tanpa usaha · 5 = butuh tekad besar", "1 = almost effortless · 5 = heavy willpower") + "</p></label>";
+  b += '<label class="f"><span>' + L("Butuh dorongan sebesar apa?", "How much push did it need?") + '</span><div class="segs" id="ckMot">' +
+    [1, 2, 3, 4, 5].map((n) => '<button type="button" data-v="' + n + '" aria-pressed="false" style="flex:1">' + n + "</button>").join("") + "</div></label>";
+  b += '<label class="f"><span>' + L("Catatan (opsional)", "Note (optional)") + '</span><input type="text" id="ckNote" placeholder="' + L("apa yang membantu hari ini?", "what helped today?") + '"></label>';
+
+  openModal(L("Tercatat: ", "Logged: ") + hb.name, fmtTime(e.at), b,
+    '<button class="btn full" data-act="save-check" data-id="' + esc(id) + '">' + L("Selesai", "Done") + "</button>", (el) => {
+      el.querySelectorAll("#ckDiff button,#ckMot button").forEach((btn) => btn.addEventListener("click", () => {
+        btn.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+      }));
+    });
+  render();
+  if (S.prefs.sound) beep();
+  if (S.prefs.vibrate && navigator.vibrate) { try { navigator.vibrate(20); } catch (err) {} }
+}
+function milestoneLine(hb, st) {
+  if (st === 1) return L("Hari pertama. Yang penting sudah dimulai.", "Day one. It has started.");
+  if (st === 7) return L("Seminggu penuh. Fase novelty lewat.", "A full week. The novelty phase is over.");
+  if (st === 21) return L("21 hari berturut-turut. Pertahankan.", "21 days — motivation usually dips here, and you got through it.");
+  if (st === 66) return L("66 hari. Ini median dalam riset Lally dkk. (2010) untuk perilaku jadi otomatis.", "66 days. The research average for automaticity.");
+  if (st >= 100) return L(st + " hari. Ini bukan lagi proyek, ini caramu hidup.", st + " days. This is not a project any more, it is how you live.");
+  const nextMs = MILESTONES.find((m) => m > st);
+  if (nextMs) return L(st + " hari berturut-turut · " + (nextMs - st) + " hari lagi ke " + nextMs, st + "-day streak · " + (nextMs - st) + " to go until " + nextMs);
+  return L(st + " hari berturut-turut.", st + " days in a row.");
+}
+function saveCheck(id) {
+  const el = $("#modal"), t = today();
+  const e = S.habitLog[logKey(id, t)];
+  if (e) {
+    const d = el.querySelector('#ckDiff button[aria-pressed="true"]');
+    const m = el.querySelector('#ckMot button[aria-pressed="true"]');
+    e.difficulty = d ? +d.dataset.v : null;
+    e.motivation = m ? +m.dataset.v : null;
+    e.note = $("#ckNote", el).value.trim();
+  }
+  save(true); closeModal(); render();
+}
+
+/* ---------- reminder panel ---------- */
+function bellPanel() {
+  const t = today(), m = nowMin();
+  const plan = reminderPlan(t);
+  const bucket = dayBucket(t);
+  const upcoming = plan.filter((r) => !bucket.keys[r.key] && r.min >= m);
+  const recent = S.notifLog.slice(0, 12);
+
+  let b = "";
+  if (notifSupported() && Notification.permission !== "granted") {
+    b += '<div class="coach warn"><b>' + L("Notifikasi belum diizinkan", "Notifications not allowed yet") + "</b><p>" +
+      L("Tanpa izin, pengingat hanya muncul sebagai kartu saat aplikasi terbuka.", "Without permission, reminders only appear as cards while the app is open.") +
+      '</p><div class="acts"><button class="btn sm" data-act="ask-notif">' + L("Izinkan sekarang", "Allow now") + "</button></div></div>";
+  }
+  b += '<div class="sec-title"><h2>' + L("Akan datang hari ini", "Coming up today") + ' (' + upcoming.length + ")</h2></div>";
+  if (!upcoming.length) b += '<p class="sm muted">' + L("Tidak ada pengingat tersisa hari ini.", "No reminders left today.") + "</p>";
+  for (const r of upcoming.slice(0, 12)) {
+    b += '<div class="item"><span class="mono sm muted" style="width:52px;flex:none">' + fmtTime(min2hm(r.min)) + '</span><div class="grow"><b class="sm">' + esc(r.title) + '</b><span class="xs muted" style="display:block">' + esc(r.body) + "</span></div></div>";
+  }
+  const cap = S.prefs.maxPerDay || 10;
+  b += '<p class="xs faint" style="margin-top:10px">' + L("Terkirim hari ini: " + bucket.n + " dari maksimal " + cap + ". Jam tenang " + fmtTime(S.prefs.quietStart) + "–" + fmtTime(S.prefs.quietEnd) + ".",
+    "Sent today: " + bucket.n + " of a " + cap + " cap. Quiet hours " + fmtTime(S.prefs.quietStart) + "–" + fmtTime(S.prefs.quietEnd) + ".") + "</p>";
+
+  b += '<div class="sec-title"><h2>' + L("Riwayat", "History") + "</h2></div>";
+  if (!recent.length) b += '<p class="sm muted">' + L("Belum ada.", "Nothing yet.") + "</p>";
+  for (const n of recent) {
+    const badge = { sent: ["ok", L("terkirim", "sent")], missed: ["warn", L("terlewat", "missed")], quiet: ["", L("jam tenang", "quiet hours")], capped: ["", L("melebihi batas", "over cap")], off: ["", L("dimatikan", "off")] }[n.status] || ["", n.status];
+    const d = new Date(n.ts);
+    b += '<div class="item"><div class="grow"><div class="spread"><b class="sm">' + esc(n.title) + '</b><span class="chip ' + badge[0] + '">' + badge[1] + "</span></div>" +
+      '<span class="xs muted" style="display:block">' + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + " · " + esc(n.body) + "</span></div></div>";
+  }
+  openModal(L("Pengingat", "Reminders"), null, b, '<button class="btn full ghost" data-act="close-modal">' + L("Tutup", "Close") + "</button>");
+  S.notifLog.forEach((n) => { if (n.status === "missed") n.ts = Math.min(n.ts, Date.now() - 7 * 3600e3); });
+  save(); updateBell();
+}
+
+/* ---------- vacation ---------- */
+function vacationModal() {
+  if (S.prefs.pausedUntil && today() <= S.prefs.pausedUntil) {
+    S.prefs.pausedUntil = null; save(true); render();
+    toast(L("Mode libur diakhiri", "Vacation mode ended"), null, "ok"); return;
+  }
+  const b = '<label class="f"><span>' + L("Jeda sampai tanggal", "Pause until") + '</span><input type="date" id="vacTo" value="' + dkey(addDays(new Date(), 7)) + '" min="' + today() + '"></label>' +
+    '<p class="hint">' + L("Selama jeda, kebiasaan tidak dihitung terlewat dan pengingat berhenti.", "While paused, habits are not counted as missed and reminders stop.") + "</p>";
+  openModal(L("Mode libur", "Vacation mode"), null, b,
+    '<button class="btn ghost" data-act="close-modal">' + L("Batal", "Cancel") + '</button><button class="btn" data-act="save-vac">' + L("Jeda", "Pause") + "</button>");
+}
+
+/* ---------- export / import ---------- */
+function exportData() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ritma-" + today() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(L("Diekspor", "Exported"), "ritma-" + today() + ".json", "ok");
+}
+
+/* ---------- ekspor .ics ke Google Calendar ---------- */
+function exportCalendar() {
+  const DAYS = 30;
+  const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const icsDate = (d, hm) => {
+    const [hh, mm] = hm.split(":").map(Number);
+    return d.getFullYear().toString() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "T" + pad2(hh) + pad2(mm) + "00";
+  };
+  const fold = (s) => {
+    /* RFC 5545: lines max 75 octets, fold with CRLF + space */
+    const out = [];
+    while (s.length > 75) { out.push(s.slice(0, 75)); s = " " + s.slice(75); }
+    out.push(s);
+    return out.join("\r\n");
+  };
+  const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Ritma//Habit Coach//ID",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:Ritma",
+  ];
+
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  let count = 0;
+
+  for (let i = 0; i < DAYS; i++) {
+    const d = addDays(start, i);
+    const dk = dkey(d);
+
+    /* kegiatan dari jadwal + sholat otomatis */
+    const acts = actsFor(dk);
+    for (const a of acts) {
+      if (a.category === "sleep") continue;
+      if (!a.reminderEnabled && !a.auto) continue; /* hanya yang punya pengingat */
+      const startHm = a.startTime;
+      const endMin = hm2min(startHm) + (a.duration || 15);
+      const endHm = min2hm(endMin);
+      const offset = Math.abs(a.reminderOffset || 10);
+
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:" + uid() + "@ritma");
+      lines.push(fold("SUMMARY:" + esc(a.name)));
+      lines.push("DTSTART:" + icsDate(d, startHm));
+      lines.push("DTEND:" + icsDate(d, endHm));
+      lines.push("BEGIN:VALARM");
+      lines.push("TRIGGER:-PT" + offset + "M");
+      lines.push("ACTION:DISPLAY");
+      lines.push(fold("DESCRIPTION:" + esc(a.name)));
+      lines.push("END:VALARM");
+      lines.push("END:VEVENT");
+      count++;
+    }
+
+    /* kebiasaan yang jatuh hari itu dan punya waktu */
+    for (const h of S.habits) {
+      if (h.status !== "active") continue;
+      if (dk < h.startDate) continue;
+      const f = h.frequency || { type: "daily" };
+      if (f.type === "daily" || (f.type === "days" && (f.days || []).includes(d.getDay()))) {
+        const t = habitTime(h, dk);
+        if (!t) continue;
+        const endHm = min2hm(hm2min(t) + (h.duration || 10));
+        lines.push("BEGIN:VEVENT");
+        lines.push("UID:" + uid() + "@ritma");
+        lines.push(fold("SUMMARY:🟢 " + esc(h.name)));
+        lines.push("DTSTART:" + icsDate(d, t));
+        lines.push("DTEND:" + icsDate(d, endHm));
+        lines.push("BEGIN:VALARM");
+        lines.push("TRIGGER:-PT5M");
+        lines.push("ACTION:DISPLAY");
+        lines.push(fold("DESCRIPTION:" + esc(h.name)));
+        lines.push("END:VALARM");
+        lines.push("END:VEVENT");
+        count++;
+      }
+    }
+  }
+
+  lines.push("END:VCALENDAR");
+  const ics = lines.join("\r\n");
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ritma-30hari.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("Google Calendar", count + " acara diekspor untuk 30 hari ke depan. Buka file .ics dari HP untuk mengimpor.", "ok");
+}
+/** Reject a backup whose shape could break rendering: ids, names, times and durations must be sane. */
+function validBackup(o) {
+  const isStr = (v, max) => typeof v === "string" && v.length > 0 && v.length <= (max || 200);
+  const safeId = (v) => isStr(v, 80) && /^[A-Za-z0-9_-]+$/.test(v);
+  if (!o || typeof o !== "object" || !Array.isArray(o.habits) || !Array.isArray(o.schedules)) return false;
+  for (const s of o.schedules) {
+    if (!s || !safeId(s.id) || !isStr(s.name) || !Array.isArray(s.activities)) return false;
+    if (s.dayFilter && (!Array.isArray(s.dayFilter) || s.dayFilter.some((d) => !Number.isInteger(d) || d < 0 || d > 6))) return false;
+    for (const a of s.activities) {
+      if (!a || !safeId(a.id) || !isStr(a.name) || hm2min(a.startTime) == null) return false;
+      if (!Number.isFinite(a.duration) || a.duration < 1 || a.duration > 1440) return false;
+      if (!CATS[a.category]) return false;
+    }
+  }
+  for (const h of o.habits) {
+    if (!h || !safeId(h.id) || !isStr(h.name) || !/^\d{4}-\d{2}-\d{2}$/.test(h.startDate || "")) return false;
+    if (!HCATS[h.category]) return false;
+  }
+  if (o.habitLog && typeof o.habitLog !== "object") return false;
+  if (o.actLog && typeof o.actLog !== "object") return false;
+  return true;
+}
+function importData(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const o = JSON.parse(fr.result);
+      if (!validBackup(o)) throw new Error("shape");
+      if (!confirm(L("Ini akan menimpa data yang sekarang. Lanjutkan?", "This replaces your current data. Continue?"))) return;
+      const base = blankState();
+      S = Object.assign(base, o, { prefs: Object.assign(base.prefs, o.prefs || {}), user: Object.assign(base.user, o.user || {}) });
+      save(true); SCHED_TAB = null; render();
+      toast(L("Data dipulihkan", "Data restored"), S.habits.length + L(" kebiasaan", " habits"), "ok");
+    } catch (e) {
+      toast(L("Berkas tidak valid", "Invalid file"), L("Bukan berkas ekspor Ritma.", "Not a Ritma export file."), "bad");
+    }
+  };
+  fr.readAsText(file);
+}
+
+/* =========================================================================
+   Onboarding
+   ========================================================================= */
+let OB = { step: 0, type: "student", focus: ["health", "learning"], name: "", picked: [] };
+
+function renderOnboard() {
+  applyPrefs();
+  const el = $("#onboard");
+  el.classList.add("on"); el.setAttribute("aria-hidden", "false");
+  const total = 5;
+  let h = '<div class="ob"><div class="steps">' + Array.from({ length: total }, (_, i) => '<i class="' + (i <= OB.step ? "on" : "") + '"></i>').join("") + '</div><div class="body">';
+
+  if (OB.step === 0) {
+    h += "<h1>Ritma</h1>";
+    h += '<p class="lead">' + L("Jadwal harian dan kebiasaan dalam satu tempat, dengan pengingat yang datang sebelum waktunya, bukan setelah kamu lupa.",
+      "Your daily schedule and your habits in one place, with reminders that arrive before the moment — not after you forgot.") + "</p>";
+    h += '<div class="card"><b class="sm">' + L("Cara kerjanya", "How it works") + "</b>";
+    for (const [t, d] of [
+      [L("Motivasi", "Motivation"), L("Kamu tulis alasannya, bukan cuma targetnya.", "You write the reason, not just the target.")],
+      [L("Kemampuan", "Ability"), L("Tiap kebiasaan punya versi mini untuk hari yang berat.", "Every habit gets a tiny version for hard days.")],
+      [L("Pemicu", "Prompt"), L("Kebiasaan ditempelkan ke rutinitas yang sudah kamu jalani.", "Habits are anchored to routines you already run.")],
+    ]) h += '<p class="sm muted" style="margin-top:8px"><b style="color:var(--text)">' + t + ".</b> " + d + "</p>";
+    h += '<p class="xs faint" style="margin-top:10px">' + L("Kerangka B=MAP dari BJ Fogg, Tiny Habits (2019).", "The B=MAP model, BJ Fogg (2009).") + "</p></div>";
+    h += '<p class="xs faint" style="margin-top:14px">' + L("Semua data disimpan di browser ini saja. Tidak ada akun, tidak ada server.", "All data stays in this browser. No account, no server.") + "</p>";
+  }
+
+  if (OB.step === 1) {
+    h += "<h1>" + L("Hari-harimu seperti apa?", "What do your days look like?") + "</h1>";
+    h += '<p class="lead">' + L("Dipakai untuk menyiapkan jadwal awal. Semuanya bisa diubah nanti.", "Used to seed a starting schedule. Everything is editable later.") + "</p>";
+    h += '<div class="pick">';
+    for (const [v, ic, t, d] of [
+      ["student", "🎓", L("Pelajar / Mahasiswa", "Student"), L("Kelas, tugas, belajar mandiri", "Classes, assignments, self study")],
+      ["professional", "💼", L("Profesional", "Professional"), L("Kerja kantor, komute, rapat", "Office work, commute, meetings")],
+      ["freelancer", "🧑‍💻", L("Freelancer", "Freelancer"), L("Jadwal fleksibel, blok kerja sendiri", "Flexible schedule, self-set work blocks")],
+      ["parent", "👨‍👩‍👧", L("Orang tua", "Parent"), L("Rutinitas keluarga jadi porosnya", "Family routines set the rhythm")],
+    ]) h += '<button data-ob="type" data-v="' + v + '" aria-pressed="' + (OB.type === v) + '"><span class="ic">' + ic + "</span><span><b>" + t + "</b><span>" + d + "</span></span></button>";
+    h += "</div>";
+  }
+
+  if (OB.step === 2) {
+    h += "<h1>" + L("Apa yang mau kamu perbaiki?", "What do you want to improve?") + "</h1>";
+    h += '<p class="lead">' + L("Pilih satu sampai tiga. Fokus sempit lebih berhasil daripada memperbaiki semuanya sekaligus.", "Pick one to three. A narrow focus beats fixing everything at once.") + "</p>";
+    h += '<div class="pick two">';
+    for (const k of Object.keys(HCATS)) h += '<button data-ob="focus" data-v="' + k + '" aria-pressed="' + OB.focus.includes(k) + '"><span class="ic">' + hcatIcon(k) + "</span><b>" + esc(hcatName(k)) + "</b></button>";
+    h += "</div>";
+    if (OB.focus.length > 3) h += '<p class="err">⚠ <span>' + L("Maksimal tiga bidang.", "Three areas maximum.") + "</span></p>";
+  }
+
+  if (OB.step === 3) {
+    const sug = OB.focus.flatMap((k) => HABIT_SUGGESTIONS[k] || []);
+    h += "<h1>" + L("Pilih kebiasaan pertama", "Choose your first habits") + "</h1>";
+    h += '<p class="lead">' + L("Satu atau dua saja untuk mulai. Kamu bisa menambah setelah yang pertama stabil.", "One or two to begin. Add more once the first ones hold.") + "</p>";
+    h += '<div class="pick">';
+    sug.forEach((s, i) => {
+      h += '<button data-ob="habit" data-v="' + esc(s.en) + '" aria-pressed="' + OB.picked.includes(s.en) + '"><span class="ic">' + hcatIcon(s.cat) + "</span><span><b>" + esc(LANG === "en" ? s.en : s.name) + "</b><span>" + L("Versi mini: ", "Tiny version: ") + esc(s.tiny) + "</span></span></button>";
+    });
+    h += "</div>";
+    h += '<p class="hint" style="margin-top:12px">' + L("Boleh dilewati. Kamu bisa membuat kebiasaan sendiri nanti.", "You can skip this and write your own later.") + "</p>";
+  }
+
+  if (OB.step === 4) {
+    h += "<h1>" + L("Siap dipakai", "Ready to go") + "</h1>";
+    h += '<p class="lead">' + L("Jadwal hari kerja dan akhir pekan sudah disiapkan sesuai profilmu, lengkap dengan pengingat untuk kegiatan penting.",
+      "A weekday and a weekend schedule are seeded from your profile, with reminders on the important blocks.") + "</p>";
+    h += '<label class="f"><span>' + L("Nama panggilan (opsional)", "Display name (optional)") + '</span><input type="text" id="obName" value="' + esc(OB.name) + '" placeholder="' + L("mis. Ahmad", "e.g. Ahmad") + '"></label>';
+    h += '<div class="card"><b class="sm">' + L("Izinkan notifikasi?", "Allow notifications?") + "</b><p class='sm muted' style='margin-top:5px'>" +
+      L("Pengingat dikirim 5–10 menit sebelum waktunya, maksimal 10 per hari, dan berhenti selama jam tenang (22:00–05:00).",
+        "Reminders arrive 5–10 minutes early, capped at 10 a day, and pause during quiet hours (22:00–05:00).") +
+      '</p><button class="btn ghost sm" style="margin-top:10px" data-act="ask-notif">' + L("Izinkan notifikasi", "Allow notifications") + "</button></div>";
+  }
+
+  h += "</div>";
+  h += '<div class="row" style="gap:9px;margin-top:22px">';
+  if (OB.step > 0) h += '<button class="btn ghost" data-ob="back">' + L("Kembali", "Back") + "</button>";
+  h += '<button class="btn grow" data-ob="next">' + (OB.step === 4 ? L("Mulai", "Start") : OB.step === 0 ? L("Mulai atur", "Set up") : L("Lanjut", "Continue")) + "</button>";
+  h += "</div></div>";
+  el.innerHTML = h;
+}
+
+function finishOnboard() {
+  const nameEl = $("#obName");
+  if (nameEl) OB.name = nameEl.value.trim();
+  S.user.name = OB.name;
+  S.user.routineType = OB.type;
+  S.user.focusAreas = OB.focus.slice(0, 3);
+  S.schedules = seedSchedules(OB.type);
+
+  const sug = OB.focus.flatMap((k) => HABIT_SUGGESTIONS[k] || []);
+  const acts = S.schedules[0].activities;
+  const anchorFor = (cat) => {
+    const pref = { health: "meal", learning: "meal", mindfulness: "prayer", spiritual: "routine", productivity: "meal", social: "meal", finance: "planning" }[cat];
+    return acts.find((a) => a.category === pref) || acts.find((a) => a.category === "meal") || acts[0];
+  };
+  for (const key of OB.picked) {
+    const s = sug.find((x) => x.en === key); if (!s) continue;   // picked by stable key, not position
+    const an = anchorFor(s.cat);
+    S.habits.push({
+      id: uid("habit"),
+      name: LANG === "en" ? s.en : s.name,
+      category: s.cat, motivation: s.why, tiny: s.tiny,
+      frequency: { type: "daily", days: [1, 2, 3, 4, 5], count: 3 },
+      targetDays: 66, startDate: today(),
+      anchor: { type: "after-activity", value: an ? an.id : "" },
+      reminderEnabled: true, reminderTime: "", reminderOffset: -5, status: "active",
+    });
+  }
+  S.onboarded = true;
+  save(true);
+  $("#onboard").classList.remove("on");
+  $("#onboard").setAttribute("aria-hidden", "true");
+  VIEW = "today"; render();
+  toast(L("Selamat datang", "Welcome"), L("Mulai dari mencentang satu hal hari ini.", "Start by checking off one thing today."), "ok");
+}
+
+/* =========================================================================
+   Events
+   ========================================================================= */
+document.addEventListener("click", (e) => {
+  /* onboarding */
+  const ob = e.target.closest("[data-ob]");
+  if (ob) {
+    const k = ob.dataset.ob, v = ob.dataset.v;
+    if (k === "type") OB.type = v;
+    if (k === "focus") { OB.focus = OB.focus.includes(v) ? OB.focus.filter((x) => x !== v) : OB.focus.concat([v]); }
+    if (k === "habit") { OB.picked = OB.picked.includes(v) ? OB.picked.filter((x) => x !== v) : OB.picked.concat([v]); }
+    if (k === "back") OB.step--;
+    if (k === "next") {
+      if (OB.step === 2 && !OB.focus.length) { toast(L("Pilih minimal satu bidang", "Pick at least one area"), null, "warn"); return; }
+      if (OB.step === 2 && OB.focus.length > 3) { renderOnboard(); return; }
+      if (OB.step === 4) { finishOnboard(); return; }
+      const nm = $("#obName"); if (nm) OB.name = nm.value.trim();
+      OB.step++;
+    }
+    renderOnboard();
+    return;
+  }
+
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+
+  switch (act) {
+    case "nav": go(el.dataset.v); break;
+    case "theme":
+      S.prefs.theme = effectiveTheme() === "dark" ? "light" : "dark"; save(); render(); break;
+    case "bell": bellPanel(); break;
+    case "close-modal": closeModal(); break;
+    case "close-toast": el.closest(".toast").remove(); break;
+    case "goto-toast": go(el.dataset.v); el.closest(".toast").remove(); break;
+    case "snooze": snooze(el.dataset.k, +el.dataset.m); el.closest(".toast").remove(); break;
+
+    /* activities */
+    case "new-act": activityModal(null); break;
+    case "edit-act": activityModal(id); break;
+    case "save-act": saveActivity(id || null); break;
+    case "del-act": {
+      const sch = S.schedules.find((s) => s.id === SCHED_TAB) || scheduleForDate(today());
+      const a = sch.activities.find((x) => x.id === id);
+      if (a && confirm(L("Hapus “" + actName(a) + "” dari jadwal ini?", "Delete “" + actName(a) + "” from this schedule?"))) {
+        sch.activities = sch.activities.filter((x) => x.id !== id);
+        for (const hb of S.habits) if (hb.anchor && hb.anchor.value === id) hb.anchor = { type: "after-activity", value: "" };
+        save(true); closeModal(); render();
+      }
+      break;
+    }
+    case "toggle-act": {
+      const on = toggleAct(id, today());
+      el.classList.toggle("pop", on); el.setAttribute("aria-checked", String(on));
+      save(); setTimeout(render, on ? 200 : 0);
+      break;
+    }
+
+    /* schedules */
+    case "sched-tab": SCHED_TAB = id; render(); break;
+    case "sched-mode": SCHED_MODE = el.dataset.m; render(); break;
+    case "new-sched": scheduleModal(null); break;
+    case "edit-sched": scheduleModal(id); break;
+    case "save-sched": saveSchedule(id || null); break;
+    case "del-sched":
+      if (S.schedules.length > 1 && confirm(L("Hapus variasi jadwal ini beserta kegiatannya?", "Delete this schedule variant and its activities?"))) {
+        S.schedules = S.schedules.filter((x) => x.id !== id);
+        SCHED_TAB = null; save(true); closeModal(); render();
+      }
+      break;
+
+    /* habits */
+    case "new-habit": habitModal(null); break;
+    case "new-habit-gap": habitModal(null, { anchor: { type: "after-activity", value: el.dataset.aid }, reminderTime: el.dataset.time || "" }); break;
+    case "edit-habit": habitModal(id); break;
+    case "save-habit": saveHabit(id || null); break;
+    case "check-habit":
+      el.classList.add("pop"); setTimeout(() => el.classList.remove("pop"), 340);
+      checkHabit(id); break;
+    case "save-check": saveCheck(id); break;
+    case "del-habit": {
+      const hb = S.habits.find((x) => x.id === id);
+      if (hb && confirm(L("Hapus “" + hb.name + "” beserta seluruh riwayatnya?", "Delete “" + hb.name + "” and all its history?"))) {
+        S.habits = S.habits.filter((x) => x.id !== id);
+        for (const k of Object.keys(S.habitLog)) if (k.startsWith(id + "|")) delete S.habitLog[k];
+        save(true); closeModal(); render();
+      }
+      break;
+    }
+
+    /* coaching actions */
+    case "seen-ms": S.seenMilestones[id + "|" + el.dataset.ms] = true; save(); render(); break;
+    case "anchor-to": {
+      const hb = S.habits.find((x) => x.id === id);
+      if (hb) { hb.anchor = { type: "after-activity", value: el.dataset.aid }; save(true); render(); toast(L("Jangkar dipindah", "Anchor moved"), intentionSentence(hb) || "", "ok"); }
+      break;
+    }
+    case "shrink": {
+      const hb = S.habits.find((x) => x.id === id);
+      if (!hb) break;
+      if (hb.tiny) {
+        const old = hb.name;
+        hb.name = hb.tiny; hb.tiny = "";
+        save(true); render();
+        toast(L("Dikecilkan", "Shrunk"), L("“" + old + "” → “" + hb.name + "”. Naikkan lagi setelah stabil seminggu.", "“" + old + "” → “" + hb.name + "”. Scale back up after a steady week."), "ok");
+      } else { habitModal(id); toast(L("Isi versi mini", "Set a tiny version"), L("Tulis bentuk terkecil yang tetap dihitung selesai.", "Write the smallest form that still counts as done."), "info"); }
+      break;
+    }
+
+    /* prayer times */
+    case "pr-toggle":
+      S.prefs.prayer.enabled = !S.prefs.prayer.enabled; save(true); render(); break;
+    case "pr-remind": {
+      const k = el.dataset.k;
+      S.prefs.prayer.remind = Object.assign({}, S.prefs.prayer.remind, { [k]: !(S.prefs.prayer.remind || {})[k] });
+      save(true); render(); break;
+    }
+    case "pr-offset":
+      S.prefs.prayer.offset = parseInt(el.dataset.v, 10); save(true); render(); break;
+    case "pr-gps": {
+      if (!navigator.geolocation) { toast("Tidak didukung", "Browser ini tidak bisa membaca lokasi. Pilih kota dari daftar.", "warn"); break; }
+      el.disabled = true; el.textContent = "Membaca lokasi…";
+      navigator.geolocation.getCurrentPosition((pos) => {
+        S.prefs.prayer.lat = Math.round(pos.coords.latitude * 10000) / 10000;
+        S.prefs.prayer.lng = Math.round(pos.coords.longitude * 10000) / 10000;
+        S.prefs.prayer.place = "Lokasi saya";
+        save(true); render();
+        toast("Lokasi diperbarui", "Jadwal sholat dihitung ulang untuk posisimu sekarang.", "ok");
+      }, () => {
+        render();
+        toast("Lokasi tidak terbaca", "Izin lokasi ditolak atau sinyal GPS lemah. Pilih kota dari daftar.", "warn");
+      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 3600000 });
+      break;
+    }
+
+    /* settings */
+    case "ask-notif": askNotifPermission(); break;
+    case "tog":
+      S.prefs[el.dataset.k] = !S.prefs[el.dataset.k];
+      el.setAttribute("aria-checked", String(S.prefs[el.dataset.k]));
+      save(); if (["showEmpty"].includes(el.dataset.k)) render();
+      break;
+    case "pref":
+      S.prefs[el.dataset.k] = el.dataset.v; save(true); render(); break;
+    case "focus": {
+      const k = el.dataset.k;
+      S.user.focusAreas = S.user.focusAreas.includes(k) ? S.user.focusAreas.filter((x) => x !== k) : S.user.focusAreas.concat([k]);
+      el.setAttribute("aria-pressed", String(S.user.focusAreas.includes(k)));
+      save();
+      break;
+    }
+    case "save-profile":
+      S.user.name = $("#pfName").value.trim();
+      S.user.routineType = $("#pfType").value;
+      save(true); render(); toast(L("Profil disimpan", "Profile saved"), null, "ok");
+      break;
+    case "vacation": vacationModal(); break;
+    case "save-vac": {
+      const v = $("#vacTo").value;
+      if (v) { S.prefs.pausedUntil = v; save(true); closeModal(); render(); toast(L("Mode libur aktif", "Vacation mode on"), L("Sampai " + fmtDateShort(v), "Until " + fmtDateShort(v)), "ok"); }
+      break;
+    }
+    case "export": exportData(); break;
+    case "export-cal": exportCalendar(); break;
+    case "import": $("#importFile").click(); break;
+    case "reset-day": {
+      const t = today();
+      if (confirm(L("Hapus semua centang hari ini?", "Clear every check-off for today?"))) {
+        for (const k of Object.keys(S.habitLog)) if (k.endsWith("|" + t)) delete S.habitLog[k];
+        for (const k of Object.keys(S.actLog)) if (k.endsWith("|" + t)) delete S.actLog[k];
+        save(true); render();
+      }
+      break;
+    }
+    case "wipe":
+      if (confirm(L("Hapus SEMUA data Ritma di browser ini? Tindakan ini tidak bisa dibatalkan.", "Erase ALL Ritma data in this browser? This cannot be undone."))
+        && confirm(L("Yakin? Ekspor dulu kalau belum.", "Certain? Export first if you have not."))) {
+        localStorage.removeItem(KEY); location.reload();
+      }
+      break;
+  }
+});
+
+document.addEventListener("change", (e) => {
+  if (e.target.id === "prCity") {
+    const c = PRAYER_CITIES.find((x) => x[0] === e.target.value);
+    if (c) { S.prefs.prayer.place = c[0]; S.prefs.prayer.lat = c[1]; S.prefs.prayer.lng = c[2]; }
+    else S.prefs.prayer.place = "Lokasi lain";
+    save(true); render(); return;
+  }
+  if (e.target.id === "prLat" || e.target.id === "prLng") {
+    const v = parseFloat(e.target.value);
+    const ok = e.target.id === "prLat" ? v >= -90 && v <= 90 : v >= -180 && v <= 180;
+    if (Number.isFinite(v) && ok) { S.prefs.prayer[e.target.id === "prLat" ? "lat" : "lng"] = v; save(true); render(); }
+    else toast("Koordinat tidak valid", "Lintang -90 sampai 90, bujur -180 sampai 180.", "warn");
+    return;
+  }
+  const el = e.target.closest("[data-act]");
+  if (el) {
+    if (el.dataset.act === "pref-time" && hm2min(el.value) != null) { S.prefs[el.dataset.k] = el.value; save(); }
+    if (el.dataset.act === "pref-num") { S.prefs[el.dataset.k] = clamp(parseInt(el.value, 10) || 10, 1, 30); save(); }
+    return;
+  }
+  if (e.target.id === "importFile" && e.target.files && e.target.files[0]) importData(e.target.files[0]);
+});
+
+/* keyboard: space/enter on role=checkbox and role=switch */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== " " && e.key !== "Enter") return;
+  const t = e.target;
+  if (t.matches && t.matches('[role="checkbox"],[role="switch"]')) { e.preventDefault(); t.click(); }
+});
+
+/* =========================================================================
+   Boot
+   ========================================================================= */
+function init() {
+  S = load();
+  if (!S) { S = blankState(); }
+  applyPrefs();
+
+  /* when the theme follows the system, repaint if the phone switches light/dark */
+  if (typeof matchMedia !== "undefined") {
+    try {
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (!S || S.prefs.theme !== "system") return;
+        applyPrefs();
+        if (S.onboarded && !$("#modal").firstChild) render();
+      });
+    } catch (e) { /* older browsers */ }
+  }
+
+  if (!S.onboarded) { OB.focus = S.user.focusAreas.slice(); renderOnboard(); }
+  else render();
+
+  /* reminder loop: 30s cadence keeps the minute boundary tight without churn */
+  tick();
+  setInterval(tick, 30000);
+
+  /* refresh the "now" marker and elapsed times each minute while visible */
+  setInterval(() => { if (!document.hidden && S.onboarded && (VIEW === "today" || VIEW === "schedule") && !$("#modal").firstChild) render(); }, 60000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    tick();
+    if (S.onboarded && !$("#modal").firstChild) render();
+    const missed = S.notifLog.filter((n) => n.status === "missed" && Date.now() - n.ts < 4 * 3600e3);
+    if (missed.length) toast(L(missed.length + " pengingat terlewat", missed.length + " reminders missed"),
+      L("Ketuk ikon lonceng untuk melihatnya. Tidak apa-apa, lanjutkan dari sekarang.", "Tap the bell to review them. That is fine — pick up from here."), "warn");
+  });
+
+  /* a day rollover while the tab stays open must not show stale data */
+  let lastDay = today();
+  setInterval(() => { if (today() !== lastDay) { lastDay = today(); missedQueue = []; render(); } }, 60000);
+
+  /* Service Worker: only meaningful on an http(s) origin. Never on file://. */
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    try {
+      const swSrc = "self.addEventListener('install',e=>self.skipWaiting());" +
+        "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));" +
+        "self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.matchAll({type:'window'}).then(c=>c.length?c[0].focus():self.clients.openWindow('./')));});";
+      const url = URL.createObjectURL(new Blob([swSrc], { type: "text/javascript" }));
+      navigator.serviceWorker.register(url).catch(() => { /* blob registration is rejected by most browsers; foreground path stays */ });
+    } catch (e) { /* no-op */ }
+  }
+}
+init();
+
+</script>
+</body>
+</html>
