@@ -622,10 +622,180 @@ function templateFor(type, variant) {
 }
 
 function seedSchedules(type) {
+  if (type === "plan") return buildPlanSchedules();
   return [
     { id: uid("sch"), name: L("Hari Kerja", "Weekday"), type: "weekday", dayFilter: [1, 2, 3, 4, 5], activities: templateFor(type, "weekday") },
     { id: uid("sch"), name: L("Akhir Pekan", "Weekend"), type: "weekend", dayFilter: [0, 6], activities: templateFor(type, "weekend") },
   ];
+}
+
+
+/* =========================================================================
+   Jadwal panduan (dari berkas "Panduan Harian dan Kurikulum Skill", tab Jadwal Harian)
+   Baris: [jam, kegiatan, kategori, isi konkret, penanda]
+   Penanda: r = pengingat, f = fleksibel, h = prioritas tinggi, n = tidak dihitung kepatuhan
+   ========================================================================= */
+const PLAN_TRACKER = ["21.45-21.55", "Isi Tracker Harian", "planning", "Sekalian menaruh HP jauh dari kasur", "r"];
+const PLAN = {
+  1: { name: "Senin", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Olahraga, mengaji, beres kos", "exercise", "Lari atau jalan cepat 30 menit. 20 menit terakhir podcast Inggris sambil beres kos", "r"],
+    ["06.50-07.00", "Berangkat", "travel", "Jarak 5 menit, jangan mepet", "r"],
+    ["07.00-09.30", "Kuliah Asesmen Komunitas", "work", "", "h"],
+    ["09.30-11.00", "Excel dan SQL", "learning", "Kerjakan di kampus, jangan pulang dulu", "rh"],
+    ["11.00-12.00", "Pulang, masak, makan", "meal", "", ""],
+    ["12.00-13.00", "Dzuhur, rehat", "prayer", "", ""],
+    ["13.00-15.30", "Kuliah DDAI II", "work", "", "h"],
+    ["15.30-17.30", "Pulang, istirahat, ashar", "break", "", "fn"],
+    ["17.30-19.30", "Maghrib, isya, makan", "prayer", "", ""],
+    ["19.30-20.15", "Materi Psikologi", "learning", "Satu sesi dari tab Materi Psikologi. Baca 25 menit, latihan 20 menit", "rh"],
+    ["20.15-21.30", "Santai, mencuci", "leisure", "Tidak ada agenda", "fn"],
+    PLAN_TRACKER,
+    ["22.00-04.30", "Tidur", "sleep", "", "rh"],
+  ]},
+  2: { name: "Selasa", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Olahraga, mengaji", "exercise", "Sesi olahraga utama. 20 menit baca artikel HR berbahasa Inggris", "r"],
+    ["07.00-09.30", "Kuliah Psikologi Konseling", "work", "", "h"],
+    ["09.30-11.00", "AI dan agent", "learning", "Satu langkah dari tab AI Mendalam, dikerjakan sampai ada buktinya", "rh"],
+    ["11.00-12.00", "Pulang, masak, makan", "meal", "", ""],
+    ["12.00-13.00", "Dzuhur, rehat", "prayer", "", ""],
+    ["13.00-15.00", "Excel dan SQL", "learning", "Blok kedua, praktik langsung", "rh"],
+    ["15.00-17.30", "Bebas, istirahat", "break", "", "fn"],
+    ["17.30-19.30", "Maghrib, isya, makan", "prayer", "", ""],
+    ["19.30-20.15", "Skill HR terapan", "learning", "Satu baris dari tab Skill Setelah Lulus, kolom Latihan konkret", "rh"],
+    ["20.15-21.30", "Santai, mencuci", "leisure", "", "fn"],
+    PLAN_TRACKER,
+    ["22.00-04.30", "Tidur", "sleep", "", "rh"],
+  ]},
+  3: { name: "Rabu", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Olahraga, mengaji", "exercise", "20 menit shadowing, menirukan podcast keras-keras", "r"],
+    ["07.00-09.00", "Excel dan SQL", "learning", "Blok terpanjang minggu ini, di kos", "rh"],
+    ["09.00-11.00", "Cari dan lamar freelance", "work", "Slot khusus 1. Isi tab Freelance", "rh"],
+    ["11.00-12.00", "Masak, makan", "meal", "", ""],
+    ["12.00-12.25", "Dzuhur, berangkat", "prayer", "", ""],
+    ["12.30-15.00", "Kuliah Psikologi Belajar dan Modifikasi Perilaku", "work", "", "h"],
+    ["15.00-17.30", "Pulang, istirahat, ashar", "break", "", "fn"],
+    ["17.30-19.30", "Maghrib, isya, makan", "prayer", "", ""],
+    ["19.30-20.15", "Materi Psikologi", "learning", "Sesi kedua minggu ini", "rh"],
+    ["20.15-21.30", "Santai, mencuci", "leisure", "", "fn"],
+    PLAN_TRACKER,
+    ["22.00-04.30", "Tidur", "sleep", "", "rh"],
+  ]},
+  4: { name: "Kamis", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Olahraga, mengaji", "exercise", "Olahraga ringan saja, hari ini berat", "r"],
+    ["07.00-09.30", "AI dan agent", "learning", "Blok terpanjang untuk AI. Lanjutkan langkah kemarin sampai tuntas", "rh"],
+    ["09.30-11.00", "Tugas kuliah atau asdos", "work", "", ""],
+    ["11.00-12.00", "Masak, makan", "meal", "Masak lebih banyak untuk jatah Jumat", ""],
+    ["12.00-12.50", "Dzuhur, siap, berangkat", "prayer", "", ""],
+    ["13.00-17.20", "Kuliah DDAI II lalu Metopen Eksperimen", "work", "Hari terberat", "h"],
+    ["17.20-19.30", "Pulang, istirahat penuh, maghrib", "break", "Tidak ada agenda", "fn"],
+    ["19.30-21.00", "Santai, mencuci", "leisure", "Malam ini tidak ada sesi belajar, sengaja", "fn"],
+    ["21.15-21.25", "Isi Tracker Harian", "planning", "Sekalian menaruh HP jauh dari kasur", "r"],
+    ["21.30-04.30", "Tidur lebih awal", "sleep", "Hari ini paling menguras", "rh"],
+  ]},
+  5: { name: "Jumat", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Mengaji, olahraga ringan", "exercise", "", "r"],
+    ["07.00-10.30", "Kuliah Tasawuf lalu PAUD", "work", "07.00-08.40 Tasawuf, 08.50-10.30 PAUD", "h"],
+    ["10.30-11.15", "Pulang, siap Jumatan", "routine", "", ""],
+    ["11.15-12.45", "Shalat Jumat", "prayer", "", ""],
+    ["12.45-13.00", "Makan cepat", "meal", "Pakai masakan Kamis", ""],
+    ["13.00-15.30", "Kuliah Asesmen Komunitas", "work", "", "h"],
+    ["15.30-17.30", "Bebas, silaturahmi", "social", "Slot networking. Target kenal 2 orang baru bidang HR per bulan", "fn"],
+    ["17.30-19.30", "Maghrib, isya, makan", "prayer", "", ""],
+    ["19.30-20.15", "Skill HR terapan", "learning", "Baris kedua minggu ini dari tab Skill Setelah Lulus", "rh"],
+    ["20.15-21.30", "Santai, mencuci", "leisure", "", "fn"],
+    PLAN_TRACKER,
+    ["22.00-04.30", "Tidur", "sleep", "", "rh"],
+  ]},
+  6: { name: "Sabtu", rows: [
+    ["04.30-05.00", "Bangun, subuh", "routine", "", "rh"],
+    ["05.00-06.45", "Olahraga panjang", "exercise", "Sesi terlama minggu ini", "r"],
+    ["07.00-10.00", "Proyek besar: Excel, SQL, atau AI agent", "learning", "Bukan teori, tapi satu benda yang jalan di akhir sesi", "rh"],
+    ["10.00-11.00", "Rehat", "break", "", "fn"],
+    ["11.00-12.00", "Masak, makan", "meal", "", ""],
+    ["12.00-13.00", "Dzuhur, rehat", "prayer", "", ""],
+    ["13.00-15.00", "Freelance", "work", "Slot khusus 2. Kerjakan proyek atau lanjut lamaran", "rh"],
+    ["15.00-15.30", "Speaking Inggris", "learning", "Rekam diri 5 menit, dengar ulang, catat 3 kesalahan", "r"],
+    ["15.30-19.30", "Bebas", "break", "", "fn"],
+    ["19.30-20.15", "Materi Psikologi", "learning", "Sesi ketiga minggu ini. Sesi paling longgar, boleh sampai 60 menit kalau sedang jalan", "rh"],
+    ["20.15-21.30", "Santai", "leisure", "", "fn"],
+    PLAN_TRACKER,
+    ["22.00-05.00", "Tidur", "sleep", "", "rh"],
+  ]},
+  0: { name: "Minggu", rows: [
+    ["05.00-05.30", "Bangun, subuh", "routine", "Tetap di jam yang sama", "rh"],
+    ["05.30-06.30", "Jalan pagi atau olahraga santai", "exercise", "", "r"],
+    ["09.00-09.45", "Review mingguan", "planning", "Isi tab Review Mingguan, lalu tutup laptop", "rh"],
+    ["09.45-21.30", "Libur penuh", "leisure", "Ini bagian dari sistem, bukan kemalasan", "fn"],
+    ["22.00-04.30", "Tidur", "sleep", "", "rh"],
+  ]},
+};
+function planAct(r) {
+  const [range, name, cat, notes, fl] = r;
+  const [a, b] = range.split("-");
+  const pt = (x) => { const [h, m] = x.split(".").map(Number); return h * 60 + m; };
+  const st = pt(a); let en = pt(b); if (en <= st) en += 1440;
+  const wake = name.startsWith("Bangun");
+  return A(name, "", cat, min2hm(st), en - st, {
+    isFixed: !fl.includes("f"),
+    priority: fl.includes("h") ? "high" : (cat === "leisure" || cat === "break") ? "low" : "medium",
+    notes: notes || "",
+    reminderEnabled: fl.includes("r"),
+    reminderOffset: wake ? 0 : -10,
+    noTrack: fl.includes("n") || undefined,
+  });
+}
+function buildPlanSchedules() {
+  return [1, 2, 3, 4, 5, 6, 0].map((d) => ({
+    id: uid("sch"), name: PLAN[d].name, type: "custom", dayFilter: [d],
+    activities: PLAN[d].rows.map(planAct),
+  }));
+}
+/** Kebiasaan sesuai kolom Tracker Harian di berkas panduan. */
+const PLAN_HABITS = [
+  { name: "Bangun tepat 04.30", cat: "health", days: null, anchor: ["time", "04:30"], tiny: "Duduk di tepi kasur, jangan tidur lagi", why: "Jam bangun yang sama menjaga seluruh minggu" },
+  { name: "Menjauh dari laptop dan HP di pagi hari", cat: "mindfulness", days: [1, 2, 3, 4, 5, 6], anchor: ["time", "05:00"], tiny: "Taruh HP di luar kamar sampai 06.45", why: "Blok ini yang menjaga sisa hari tetap jalan" },
+  { name: "Olahraga pagi", cat: "health", days: [1, 2, 3, 4, 5, 6], anchor: ["time", "05:15"], tiny: "Pakai sepatu dan jalan 5 menit", why: "Energi untuk kuliah dan belajar" },
+  { name: "Belajar Excel dan SQL", cat: "learning", days: [1, 2, 3], anchor: ["location", "meja belajar"], tiny: "Buka file latihan, kerjakan 1 rumus", why: "Skill yang paling cepat berbuah untuk jalur HR" },
+  { name: "Belajar AI dan agent", cat: "learning", days: [2, 4, 6], anchor: ["location", "meja belajar"], tiny: "Buka satu langkah AI Mendalam, baca 5 menit", why: "Membangun agent yang dipakai orang lain" },
+  { name: "Belajar bahasa Inggris", cat: "learning", days: null, anchor: ["time", "06:30"], tiny: "Dengar podcast Inggris 5 menit", why: "Menuju IELTS" },
+  { name: "Belajar psikologi dan HR", cat: "learning", days: [1, 2, 3, 5, 6], anchor: ["time", "19:30"], tiny: "Baca satu halaman sumber sesi hari ini", why: "Fondasi kerja HR setelah lulus" },
+  { name: "Mengerjakan freelance", cat: "productivity", days: [3, 6], anchor: ["location", "meja kerja"], tiny: "Kirim satu lamaran atau satu pesan penawaran", why: "Penghasilan tambahan sambil kuliah" },
+  { name: "Tidur tepat waktu", cat: "health", days: null, anchor: ["time", "22:00"], tiny: "Taruh HP jauh dari kasur", why: "Tidur mundur membuat pagi hilang" },
+];
+function addPlanHabits() {
+  let n = 0;
+  for (const p of PLAN_HABITS) {
+    if (S.habits.some((h) => h.name.toLowerCase() === p.name.toLowerCase())) continue;
+    S.habits.push({
+      id: uid("habit"), name: p.name, category: p.cat, motivation: p.why, tiny: p.tiny,
+      frequency: p.days ? { type: "days", days: p.days, count: 3 } : { type: "daily", days: [1, 2, 3, 4, 5], count: 3 },
+      targetDays: 66, startDate: today(),
+      anchor: { type: p.anchor[0], value: p.anchor[1] },
+      reminderEnabled: false, reminderTime: "", reminderOffset: -5, status: "active",
+    });
+    n++;
+  }
+  return n;
+}
+/** Pengaturan pengingat yang cocok dengan jadwal ini: bangun 04.30 harus lolos jam tenang. */
+function applyPlanPrefs() {
+  S.prefs.quietStart = "22:00"; S.prefs.quietEnd = "04:00";
+  S.prefs.maxPerDay = 14; S.prefs.dailyCheckin = false;
+}
+function applyPlan() {
+  S.schedules = buildPlanSchedules();
+  S.user.routineType = "plan";
+  applyPlanPrefs();
+  const added = addPlanHabits();
+  for (const h of S.habits) if (h.anchor && h.anchor.type === "after-activity" && h.anchor.value && !findActivity(h.anchor.value)) h.anchor = { type: "after-activity", value: "" };
+  S.snooze = {}; SCHED_TAB = null;
+  save(true); render();
+  return added;
 }
 
 /* curated habit suggestions per focus area */
@@ -754,7 +924,7 @@ function toggleAct(id, d) {
   return true;
 }
 function adherence(dateKey) {
-  const list = actsFor(dateKey).filter((a) => a.category !== "sleep");
+  const list = actsFor(dateKey).filter((a) => a.category !== "sleep" && !a.noTrack);
   const past = list.filter((a) => dateKey < today() || actEnd(a) <= nowMin());
   const done = past.filter((a) => actDone(a.id, dateKey)).length;
   return { done, total: past.length, all: list.length, rate: past.length ? done / past.length : null };
@@ -1489,7 +1659,7 @@ function viewToday() {
       h += '<div class="row"><span style="font-size:1.4rem">' + catIcon(current.category) + "</span>";
       h += '<div class="grow"><span class="chip ok">' + L("Sekarang", "Now") + '</span> <b style="display:block;margin-top:4px">' + esc(actName(current)) + "</b>" +
            '<span class="xs muted">' + fmtTime(current.startTime) + "–" + fmtTime(min2hm(actEnd(current))) + " · " + L("sisa ", "") + fmtDur(left) + L("", " left") + "</span></div>";
-      h += tickBtn(actDone(current.id, t), "toggle-act", current.id);
+      h += current.noTrack ? "" : tickBtn(actDone(current.id, t), "toggle-act", current.id);
       h += "</div>";
       h += '<div style="margin-top:10px">' + progressBar(prog) + "</div>";
       h += "</div>";
@@ -1499,7 +1669,7 @@ function viewToday() {
       h += '<div class="card"><div class="row"><span style="font-size:1.25rem">' + catIcon(next.category) + "</span>" +
         '<div class="grow"><span class="chip">' + L("Berikutnya", "Next") + '</span> <b style="display:block;margin-top:4px">' + esc(actName(next)) + "</b>" +
         '<span class="xs muted">' + fmtTime(next.startTime) + " · " + L(inMin + " menit lagi", "in " + inMin + " min") + "</span></div>" +
-        tickBtn(actDone(next.id, t), "toggle-act", next.id) + "</div></div>";
+        (next.noTrack ? "" : tickBtn(actDone(next.id, t), "toggle-act", next.id)) + "</div></div>";
     }
   }
 
@@ -1591,8 +1761,9 @@ function timelineHtml(list, dateKey, compact) {
     if (a.location) bits.push(a.location);
     if (a.reminderEnabled) bits.push("🔔 " + Math.abs(a.reminderOffset ?? -10) + L(" mnt", "m"));
     h += '<span class="xs muted">' + esc(bits.join(" · ")) + "</span>";
+    if (a.notes) h += '<span class="xs faint" style="display:block;margin-top:2px">' + esc(a.notes) + "</span>";
     h += "</div>";
-    h += tickBtn(done, "toggle-act", a.id);
+    h += a.noTrack ? "" : tickBtn(done, "toggle-act", a.id);
     if (!compact && !a.auto) h += '<button class="btn quiet sm" data-act="edit-act" data-id="' + esc(a.id) + '" aria-label="' + L("Ubah", "Edit") + '">✎</button>';
     h += "</div>";
     const g = gaps.find((x) => x.after.id === a.id);
@@ -1676,7 +1847,7 @@ function cardsHtml(list, dateKey) {
     h += '<span class="xs muted" style="display:block">' + fmtTime(a.startTime) + "–" + fmtTime(min2hm(actEnd(a))) + " · " + esc(catName(a.category)) +
       " · " + (a.isFixed ? L("tetap", "fixed") : L("fleksibel", "flexible")) + (a.priority === "high" ? L(" · prioritas", " · priority") : "") + "</span>";
     h += "</div>";
-    if (dateKey !== "preview") h += tickBtn(done, "toggle-act", a.id);
+    if (dateKey !== "preview" && !a.noTrack) h += tickBtn(done, "toggle-act", a.id);
     h += (a.auto ? "" : '<button class="btn quiet sm" data-act="edit-act" data-id="' + esc(a.id) + '">✎</button>') + "</div>";
   }
   return h + "</div>";
@@ -1983,7 +2154,7 @@ function viewSettings() {
   h += '<div class="card">';
   h += '<label class="f"><span>' + L("Nama panggilan", "Display name") + '</span><input type="text" id="pfName" value="' + esc(S.user.name) + '" placeholder="' + L("Opsional", "Optional") + '"></label>';
   h += '<label class="f"><span>' + L("Tipe rutinitas", "Routine type") + '</span><select id="pfType">';
-  for (const [v, t] of [["student", L("Pelajar / Mahasiswa", "Student")], ["professional", L("Profesional", "Professional")], ["freelancer", L("Freelancer", "Freelancer")], ["parent", L("Orang tua", "Parent")], ["mixed", L("Campuran", "Mixed")]])
+  for (const [v, t] of [["plan", "Jadwal Panduan Harian"], ["student", L("Pelajar / Mahasiswa", "Student")], ["professional", L("Profesional", "Professional")], ["freelancer", L("Freelancer", "Freelancer")], ["parent", L("Orang tua", "Parent")], ["mixed", L("Campuran", "Mixed")]])
     h += '<option value="' + v + '"' + (S.user.routineType === v ? " selected" : "") + ">" + esc(t) + "</option>";
   h += "</select></label>";
   h += '<span class="sm" style="font-weight:600;color:var(--muted);display:block;margin-bottom:6px">' + L("Fokus", "Focus areas") + "</span><div class='segs tight'>";
@@ -2070,6 +2241,12 @@ function viewSettings() {
   h += tog("showEmpty", L("Tampilkan waktu kosong", "Show empty slots"), L("Tunjukkan celah di antara kegiatan.", "Surface gaps between activities."));
   h += "</div>";
 
+  /* jadwal panduan */
+  h += '<div class="sec-title"><h2>Jadwal Panduan</h2></div>';
+  h += '<div class="card"><p class="sm muted">Satu jadwal per hari (Senin sampai Minggu) sesuai tab Jadwal Harian di berkas panduan, lengkap dengan jam kuliah, blok belajar, dan pengingat. Kebiasaan dari Tracker Harian ikut ditambahkan. Catatan centang yang sudah ada tidak dihapus.</p>' +
+    '<button class="btn sm ghost full" style="margin-top:12px" data-act="apply-plan">Terapkan jadwal panduan</button>' +
+    '<p class="hint">Jadwal yang sekarang diganti. Jam tenang menjadi 22:00 sampai 04:00 supaya alarm bangun 04.30 berbunyi.</p></div>';
+
   /* data */
   h += '<div class="sec-title"><h2>' + L("Data", "Data") + "</h2></div>";
   h += '<div class="card">';
@@ -2079,7 +2256,6 @@ function viewSettings() {
   h += '<p class="xs faint" style="margin-top:6px">' + L("Ukuran: ", "Size: ") + (bytes / 1024).toFixed(1) + " KB · " + S.habits.length + L(" kebiasaan · ", " habits · ") +
     Object.keys(S.habitLog).length + L(" catatan harian", " daily records") + "</p>";
   h += '<div class="row wrap" style="margin-top:12px;gap:8px">';
-  h += '<button class="btn sm" data-act="export-cal">📅 Kirim ke Google Calendar</button>';
   h += '<button class="btn sm ghost" data-act="export">' + L("Ekspor JSON", "Export JSON") + "</button>";
   h += '<button class="btn sm ghost" data-act="import">' + L("Impor", "Import") + "</button>";
   h += '<button class="btn sm ghost" data-act="reset-day">' + L("Hapus catatan hari ini", "Clear today's log") + "</button>";
@@ -2513,99 +2689,6 @@ function exportData() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   toast(L("Diekspor", "Exported"), "ritma-" + today() + ".json", "ok");
 }
-
-/* ---------- ekspor .ics ke Google Calendar ---------- */
-function exportCalendar() {
-  const DAYS = 30;
-  const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const icsDate = (d, hm) => {
-    const [hh, mm] = hm.split(":").map(Number);
-    return d.getFullYear().toString() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "T" + pad2(hh) + pad2(mm) + "00";
-  };
-  const fold = (s) => {
-    /* RFC 5545: lines max 75 octets, fold with CRLF + space */
-    const out = [];
-    while (s.length > 75) { out.push(s.slice(0, 75)); s = " " + s.slice(75); }
-    out.push(s);
-    return out.join("\r\n");
-  };
-  const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Ritma//Habit Coach//ID",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "X-WR-CALNAME:Ritma",
-  ];
-
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  let count = 0;
-
-  for (let i = 0; i < DAYS; i++) {
-    const d = addDays(start, i);
-    const dk = dkey(d);
-
-    /* kegiatan dari jadwal + sholat otomatis */
-    const acts = actsFor(dk);
-    for (const a of acts) {
-      if (a.category === "sleep") continue;
-      if (!a.reminderEnabled && !a.auto) continue; /* hanya yang punya pengingat */
-      const startHm = a.startTime;
-      const endMin = hm2min(startHm) + (a.duration || 15);
-      const endHm = min2hm(endMin);
-      const offset = Math.abs(a.reminderOffset || 10);
-
-      lines.push("BEGIN:VEVENT");
-      lines.push("UID:" + uid() + "@ritma");
-      lines.push(fold("SUMMARY:" + esc(a.name)));
-      lines.push("DTSTART:" + icsDate(d, startHm));
-      lines.push("DTEND:" + icsDate(d, endHm));
-      lines.push("BEGIN:VALARM");
-      lines.push("TRIGGER:-PT" + offset + "M");
-      lines.push("ACTION:DISPLAY");
-      lines.push(fold("DESCRIPTION:" + esc(a.name)));
-      lines.push("END:VALARM");
-      lines.push("END:VEVENT");
-      count++;
-    }
-
-    /* kebiasaan yang jatuh hari itu dan punya waktu */
-    for (const h of S.habits) {
-      if (h.status !== "active") continue;
-      if (dk < h.startDate) continue;
-      const f = h.frequency || { type: "daily" };
-      if (f.type === "daily" || (f.type === "days" && (f.days || []).includes(d.getDay()))) {
-        const t = habitTime(h, dk);
-        if (!t) continue;
-        const endHm = min2hm(hm2min(t) + (h.duration || 10));
-        lines.push("BEGIN:VEVENT");
-        lines.push("UID:" + uid() + "@ritma");
-        lines.push(fold("SUMMARY:🟢 " + esc(h.name)));
-        lines.push("DTSTART:" + icsDate(d, t));
-        lines.push("DTEND:" + icsDate(d, endHm));
-        lines.push("BEGIN:VALARM");
-        lines.push("TRIGGER:-PT5M");
-        lines.push("ACTION:DISPLAY");
-        lines.push(fold("DESCRIPTION:" + esc(h.name)));
-        lines.push("END:VALARM");
-        lines.push("END:VEVENT");
-        count++;
-      }
-    }
-  }
-
-  lines.push("END:VCALENDAR");
-  const ics = lines.join("\r\n");
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "ritma-30hari.ics";
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast("Google Calendar", count + " acara diekspor untuk 30 hari ke depan. Buka file .ics dari HP untuk mengimpor.", "ok");
-}
 /** Reject a backup whose shape could break rendering: ids, names, times and durations must be sane. */
 function validBackup(o) {
   const isStr = (v, max) => typeof v === "string" && v.length > 0 && v.length <= (max || 200);
@@ -2677,6 +2760,7 @@ function renderOnboard() {
     h += '<p class="lead">' + L("Dipakai untuk menyiapkan jadwal awal. Semuanya bisa diubah nanti.", "Used to seed a starting schedule. Everything is editable later.") + "</p>";
     h += '<div class="pick">';
     for (const [v, ic, t, d] of [
+      ["plan", "📋", "Jadwal Panduan Harian", "Jadwal kuliah dan belajar dari berkas Excel, per hari Senin sampai Minggu"],
       ["student", "🎓", L("Pelajar / Mahasiswa", "Student"), L("Kelas, tugas, belajar mandiri", "Classes, assignments, self study")],
       ["professional", "💼", L("Profesional", "Professional"), L("Kerja kantor, komute, rapat", "Office work, commute, meetings")],
       ["freelancer", "🧑‍💻", L("Freelancer", "Freelancer"), L("Jadwal fleksibel, blok kerja sendiri", "Flexible schedule, self-set work blocks")],
@@ -2732,6 +2816,7 @@ function finishOnboard() {
   S.user.routineType = OB.type;
   S.user.focusAreas = OB.focus.slice(0, 3);
   S.schedules = seedSchedules(OB.type);
+  if (OB.type === "plan") applyPlanPrefs();
 
   const sug = OB.focus.flatMap((k) => HABIT_SUGGESTIONS[k] || []);
   const acts = S.schedules[0].activities;
@@ -2752,6 +2837,7 @@ function finishOnboard() {
       reminderEnabled: true, reminderTime: "", reminderOffset: -5, status: "active",
     });
   }
+  if (OB.type === "plan") addPlanHabits();
   S.onboarded = true;
   save(true);
   $("#onboard").classList.remove("on");
@@ -2922,8 +3008,13 @@ document.addEventListener("click", (e) => {
       if (v) { S.prefs.pausedUntil = v; save(true); closeModal(); render(); toast(L("Mode libur aktif", "Vacation mode on"), L("Sampai " + fmtDateShort(v), "Until " + fmtDateShort(v)), "ok"); }
       break;
     }
+    case "apply-plan":
+      if (confirm("Ganti semua jadwal yang sekarang dengan jadwal panduan (7 hari)? Riwayat centang tetap aman.")) {
+        const n = applyPlan();
+        toast("Jadwal panduan diterapkan", "7 jadwal harian siap" + (n ? " dan " + n + " kebiasaan ditambahkan." : "."), "ok");
+      }
+      break;
     case "export": exportData(); break;
-    case "export-cal": exportCalendar(); break;
     case "import": $("#importFile").click(); break;
     case "reset-day": {
       const t = today();
